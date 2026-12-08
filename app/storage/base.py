@@ -45,6 +45,10 @@ class StorageBackend(ABC):
         """Find an existing found report with the given image hash."""
 
     @abstractmethod
+    def get_cached_vision_by_hash(self, image_hash: str) -> FoundReport | None:
+        """Find an existing found report with cached vision analysis for the given image hash."""
+
+    @abstractmethod
     def update_found_vision_analysis(
         self,
         report_id: int,

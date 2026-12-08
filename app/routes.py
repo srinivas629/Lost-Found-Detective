@@ -170,10 +170,15 @@ def register_routes(app: Flask) -> None:
         if lost is None:
             abort(404)
 
+        found_by_id = {
+            found.id: found
+            for found in storage.list_found_reports()
+            if found.id is not None
+        }
         matches = rank_matches_for_lost_report(storage, lost_id)
         candidates = []
         for match in matches:
-            found = storage.get_found_report(match.found_report_id)
+            found = found_by_id.get(match.found_report_id)
             if found is None:
                 continue
             candidates.append(
@@ -292,5 +297,5 @@ def register_routes(app: Flask) -> None:
         if found is None or not found.image_filename:
             abort(404)
         upload_dir = os.path.abspath(current_app.config["UPLOAD_FOLDER"])
-        return send_from_directory(upload_dir, found.image_filename)
+        return send_from_directory(upload_dir, found.image_filename, max_age=3600)
 

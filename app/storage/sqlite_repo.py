@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS found_reports (
 );
 
 CREATE INDEX IF NOT EXISTS idx_found_image_hash ON found_reports(image_hash);
+CREATE INDEX IF NOT EXISTS idx_found_image_hash_analyzed ON found_reports(image_hash) WHERE vision_analysis_json != '';
 
 CREATE TABLE IF NOT EXISTS matches (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -218,6 +219,16 @@ class SQLiteStorage(StorageBackend):
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT * FROM found_reports WHERE image_hash = ? ORDER BY id DESC LIMIT 1",
+                (image_hash,),
+            ).fetchone()
+        return _row_to_found(row) if row else None
+
+    def get_cached_vision_by_hash(self, image_hash: str) -> FoundReport | None:
+        if not image_hash:
+            return None
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM found_reports WHERE image_hash = ? AND vision_analysis_json != '' ORDER BY id DESC LIMIT 1",
                 (image_hash,),
             ).fetchone()
         return _row_to_found(row) if row else None

@@ -138,4 +138,9 @@ def test_csrf_protection_and_jinja_autoescaping(tmp_path):
     # POST with valid CSRF token succeeds
     resp_ok = client.post("/test-csrf", data={"csrf_token": token})
     assert resp_ok.status_code == 200
+    assert resp_ok.headers.get("X-Content-Type-Options") == "nosniff"
+    assert resp_ok.headers.get("X-Frame-Options") == "DENY"
+    assert resp_ok.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+    assert app.config["SESSION_COOKIE_HTTPONLY"] is True
+    assert app.config["SESSION_COOKIE_SAMESITE"] == "Lax"
 

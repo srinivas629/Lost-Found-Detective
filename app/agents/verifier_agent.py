@@ -1,22 +1,25 @@
 from dataclasses import dataclass
 import json
 import logging
-import os
 import re
 from typing import Callable
 
-from google import genai
 from google.genai import types
 
+from app.agents._gemini import (
+    DEFAULT_GEMINI_MODEL,
+    PLACEHOLDER_API_KEYS,
+    create_gemini_client,
+    resolve_gemini_settings,
+    strip_code_fences,
+)
 from app.models import VerificationSession
 from app.storage.base import StorageBackend
 from app.validation import FIELD_LIMITS, validate_text
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_MAX_ATTEMPTS = 3
-PLACEHOLDER_API_KEYS = frozenset({"", "your-gemini-api-key-here"})
 
 FALLBACK_QUESTION = (
     "Please describe the specific private detail, marking, or item inside or attached "
@@ -75,18 +78,6 @@ def _normalize_exact(text: str) -> str:
     return " ".join(tokens)
 
 
-def _strip_code_fences(raw_text: str) -> str:
-    text = (raw_text or "").strip()
-    if text.startswith("```"):
-        lines = text.splitlines()
-        if len(lines) >= 2 and lines[0].startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        text = "\n".join(lines).strip()
-    return text
-
-
 def _contains_private_detail(candidate_text: str, private_detail: str) -> bool:
     """Return True if candidate_text repeats or reveals identifying parts of private_detail."""
     norm_candidate = _normalize_exact(candidate_text)
@@ -109,10 +100,6 @@ def _contains_private_detail(candidate_text: str, private_detail: str) -> bool:
     if len(meaningful) <= 2:
         return len(overlap) >= 1
     return len(overlap) >= 2 or any(len(tok) >= 4 for tok in overlap)
-
-
-def _default_client_factory(api_key: str):
-    return genai.Client(api_key=api_key)
 
 
 def _generate_question_with_gemini(
@@ -141,7 +128,7 @@ def _generate_question_with_gemini(
                 contents=prompt,
                 config=config,
             )
-            raw_text = _strip_code_fences(getattr(response, "text", "") or "")
+            raw_text = strip_code_fences(getattr(response, "text", "") or "")
             payload = json.loads(raw_text)
             if not isinstance(payload, dict):
                 continue
@@ -181,9 +168,8 @@ def start_verification(
     if found is None:
         raise ValueError(f"Found report {match.found_report_id} not found.")
 
-    resolved_key = (api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")).strip()
-    resolved_model = (model or os.environ.get("GEMINI_MODEL", "")).strip() or DEFAULT_GEMINI_MODEL
-    factory = client_factory or _default_client_factory
+    resolved_key, resolved_model = resolve_gemini_settings(api_key, model)
+    factory = client_factory or create_gemini_client
 
     question: str | None = None
     if resolved_key not in PLACEHOLDER_API_KEYS and found.private_detail:
@@ -235,7 +221,7 @@ def _evaluate_answer_with_gemini(
             contents=prompt,
             config=config,
         )
-        raw_text = _strip_code_fences(getattr(response, "text", "") or "")
+        raw_text = strip_code_fences(getattr(response, "text", "") or "")
         payload = json.loads(raw_text)
         if not isinstance(payload, dict):
             return None
@@ -312,9 +298,8 @@ def evaluate_verification_answer(
     if found is None:
         raise ValueError(f"Found report {match.found_report_id} not found.")
 
-    resolved_key = (api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")).strip()
-    resolved_model = (model or os.environ.get("GEMINI_MODEL", "")).strip() or DEFAULT_GEMINI_MODEL
-    factory = client_factory or _default_client_factory
+    resolved_key, resolved_model = resolve_gemini_settings(api_key, model)
+    factory = client_factory or create_gemini_client
 
     used_fallback = False
     gemini_result = None

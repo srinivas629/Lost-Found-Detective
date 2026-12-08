@@ -158,6 +158,21 @@ def _text_similarity(a: str, b: str) -> float:
     return max(0.0, min(1.0, 0.6 * jaccard + 0.4 * seq_ratio))
 
 
+def _lookup_mapped_category(
+    norm_value: str,
+    tokens: set[str],
+    mapping: dict[str, str],
+) -> str | None:
+    cat = mapping.get(norm_value)
+    if cat:
+        return cat
+    for tok in tokens:
+        cat = mapping.get(tok)
+        if cat:
+            return cat
+    return None
+
+
 def score_item_type(lost_type: str, found_type: str) -> float:
     """Compare item types using normalized exact and category matching."""
     norm_a = _normalize_text(lost_type)
@@ -174,10 +189,8 @@ def score_item_type(lost_type: str, found_type: str) -> float:
 
     tokens_a = _content_tokens(norm_a)
     tokens_b = _content_tokens(norm_b)
-    for tok in tokens_a:
-        cat_a = cat_a or _ITEM_CATEGORY_MAP.get(tok)
-    for tok in tokens_b:
-        cat_b = cat_b or _ITEM_CATEGORY_MAP.get(tok)
+    cat_a = _lookup_mapped_category(norm_a, tokens_a, _ITEM_CATEGORY_MAP)
+    cat_b = _lookup_mapped_category(norm_b, tokens_b, _ITEM_CATEGORY_MAP)
     if cat_a and cat_b and cat_a == cat_b:
         return 0.85
 
@@ -202,10 +215,8 @@ def score_colour(lost_colour: str, found_colour: str) -> float:
 
     tokens_a = _content_tokens(norm_a)
     tokens_b = _content_tokens(norm_b)
-    for tok in tokens_a:
-        fam_a = fam_a or _COLOUR_FAMILY_MAP.get(tok)
-    for tok in tokens_b:
-        fam_b = fam_b or _COLOUR_FAMILY_MAP.get(tok)
+    fam_a = _lookup_mapped_category(norm_a, tokens_a, _COLOUR_FAMILY_MAP)
+    fam_b = _lookup_mapped_category(norm_b, tokens_b, _COLOUR_FAMILY_MAP)
     if fam_a and fam_b and fam_a == fam_b:
         return 0.75
 

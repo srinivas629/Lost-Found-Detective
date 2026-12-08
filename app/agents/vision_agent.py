@@ -4,16 +4,20 @@ import logging
 import os
 from typing import Callable
 
-from google import genai
 from google.genai import types
 
+from app.agents._gemini import (
+    DEFAULT_GEMINI_MODEL,
+    PLACEHOLDER_API_KEYS,
+    create_gemini_client,
+    resolve_gemini_settings,
+    strip_code_fences,
+)
 from app.storage.base import StorageBackend
 from app.validation import FIELD_LIMITS
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
-PLACEHOLDER_API_KEYS = frozenset({"", "your-gemini-api-key-here"})
 REQUIRED_FIELDS = ("item_type", "colour", "brand", "distinctive_features")
 
 VISION_PROMPT = (
@@ -37,14 +41,7 @@ class VisionResult:
 
 def parse_and_validate_vision_json(raw_text: str) -> dict[str, str]:
     """Parse and validate structured vision JSON against required keys and length limits."""
-    text = (raw_text or "").strip()
-    if text.startswith("```"):
-        lines = text.splitlines()
-        if len(lines) >= 2 and lines[0].startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        text = "\n".join(lines).strip()
+    text = strip_code_fences(raw_text)
 
     try:
         payload = json.loads(text)
@@ -80,13 +77,7 @@ def _detect_image_mime_type(image_bytes: bytes, image_path: str) -> str:
     if image_bytes.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
     ext = os.path.splitext(image_path.lower())[1]
-    if ext == ".png":
-        return "image/png"
-    return "image/jpeg"
-
-
-def _default_client_factory(api_key: str):
-    return genai.Client(api_key=api_key)
+    return "image/png" if ext == ".png" else "image/jpeg"
 
 
 def _find_cached_analysis(storage: StorageBackend, report) -> dict[str, str] | None:
@@ -97,12 +88,12 @@ def _find_cached_analysis(storage: StorageBackend, report) -> dict[str, str] | N
             return None
 
     if report.image_hash:
-        for candidate in storage.list_found_reports():
-            if candidate.image_hash == report.image_hash and candidate.vision_analysis_json:
-                try:
-                    return parse_and_validate_vision_json(candidate.vision_analysis_json)
-                except ValueError:
-                    continue
+        cached_report = storage.get_cached_vision_by_hash(report.image_hash)
+        if cached_report and cached_report.vision_analysis_json:
+            try:
+                return parse_and_validate_vision_json(cached_report.vision_analysis_json)
+            except ValueError:
+                return None
     return None
 
 
@@ -141,11 +132,9 @@ def analyze_found_item_image(
             reason="cached",
         )
 
-    resolved_key = (api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")).strip()
+    resolved_key, resolved_model = resolve_gemini_settings(api_key, model)
     if resolved_key in PLACEHOLDER_API_KEYS:
         return VisionResult(status="manual_required", reason="missing_api_key")
-
-    resolved_model = (model or os.environ.get("GEMINI_MODEL", "")).strip() or DEFAULT_GEMINI_MODEL
 
     try:
         with open(image_path, "rb") as fh:
@@ -155,7 +144,7 @@ def analyze_found_item_image(
         return VisionResult(status="manual_required", reason="image_unreadable")
 
     mime_type = _detect_image_mime_type(image_bytes, image_path)
-    factory = client_factory or _default_client_factory
+    factory = client_factory or create_gemini_client
 
     try:
         client = factory(resolved_key)
@@ -195,4 +184,3 @@ def analyze_found_item_image(
         cached=False,
         reason="ok",
     )
-

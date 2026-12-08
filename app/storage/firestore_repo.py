@@ -142,6 +142,15 @@ class FirestoreStorage(StorageBackend):
         matches = [r for r in self.list_found_reports() if r.image_hash == image_hash]
         return matches[0] if matches else None
 
+    def get_cached_vision_by_hash(self, image_hash: str) -> FoundReport | None:
+        if not image_hash:
+            return None
+        matches = [
+            r for r in self.list_found_reports()
+            if r.image_hash == image_hash and r.vision_analysis_json
+        ]
+        return matches[0] if matches else None
+
     def update_found_vision_analysis(
         self,
         report_id: int,

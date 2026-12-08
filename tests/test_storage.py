@@ -68,6 +68,7 @@ def test_lost_and_found_crud_and_cached_vision_analysis(storage: SQLiteStorage):
     assert updated.item_type == "wallet"
     assert updated.colour == "black"
     assert updated.distinctive_features == "Folded leather"
+    assert storage.get_cached_vision_by_hash("sha256_deadbeef").id == found.id
 
 
 def test_duplicate_match_handling_upserts_score_and_reason(storage: SQLiteStorage):
