@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — Lost &amp; Found Detective{% endblock %}
+
+{% block content %}
+<section class="workflow-card" aria-labelledby="error-heading">
+  <span class="step-pill step-pill--analyze">Status {{ code }}</span>
+  <h1 id="error-heading" class="workflow-title">{{ title }}</h1>
+  <p class="workflow-lead">{{ message }}</p>
+
+  <div class="form-actions">
+    {% if action_url and action_label %}
+      <a href="{{ action_url }}" class="pill-btn hero-cta hero-cta--primary">{{ action_label }}</a>
+    {% endif %}
+    <a href="{{ url_for('index') }}" class="pill-btn hero-cta hero-cta--secondary">Back to home</a>
+  </div>
+</section>
+{% endblock %}
+

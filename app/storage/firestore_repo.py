@@ -1,0 +1,413 @@
+from datetime import datetime, timezone
+from typing import Callable
+
+from app.models import (
+    FoundReport,
+    LostReport,
+    MatchRecord,
+    NotificationRecord,
+    VerificationSession,
+)
+from app.storage.base import StorageBackend
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _default_firestore_client_factory(project_id: str, credentials_path: str):
+    from google.cloud import firestore  # lazy import so SQLite works without Firestore installed
+
+    if credentials_path:
+        return firestore.Client.from_service_account_json(credentials_path, project=project_id or None)
+    return firestore.Client(project=project_id or None)
+
+
+class FirestoreStorage(StorageBackend):
+    """Firebase Firestore implementation of StorageBackend (Spark/free-plan compatible)."""
+
+    def __init__(
+        self,
+        *,
+        project_id: str = "",
+        credentials_path: str = "",
+        client_factory: Callable[[str, str], object] | None = None,
+    ) -> None:
+        self.project_id = project_id
+        self.credentials_path = credentials_path
+        self._client_factory = client_factory or _default_firestore_client_factory
+        self._client = None
+
+    def init_db(self) -> None:
+        if self._client is None:
+            self._client = self._client_factory(self.project_id, self.credentials_path)
+
+    def _db(self):
+        if self._client is None:
+            self.init_db()
+        return self._client
+
+    def _next_id(self, collection_name: str) -> int:
+        counter_ref = self._db().collection("_counters").document(collection_name)
+        snap = counter_ref.get()
+        current = 0
+        if getattr(snap, "exists", False):
+            data = snap.to_dict() or {}
+            current = int(data.get("last_id", 0))
+        nxt = current + 1
+        counter_ref.set({"last_id": nxt})
+        return nxt
+
+    def create_lost_report(self, report: LostReport) -> LostReport:
+        report_id = self._next_id("lost_reports")
+        now = report.created_at or _utc_now()
+        report.id = report_id
+        report.created_at = now
+        self._db().collection("lost_reports").document(str(report_id)).set(
+            {
+                "id": report_id,
+                "title": report.title,
+                "description": report.description,
+                "item_type": report.item_type,
+                "colour": report.colour,
+                "brand": report.brand,
+                "distinctive_features": report.distinctive_features,
+                "location_text": report.location_text,
+                "latitude": report.latitude,
+                "longitude": report.longitude,
+                "lost_at": report.lost_at,
+                "reporter_name": report.reporter_name,
+                "created_at": now,
+            }
+        )
+        return report
+
+    def get_lost_report(self, report_id: int) -> LostReport | None:
+        snap = self._db().collection("lost_reports").document(str(report_id)).get()
+        if not getattr(snap, "exists", False):
+            return None
+        return _dict_to_lost(snap.to_dict() or {})
+
+    def list_lost_reports(self) -> list[LostReport]:
+        docs = self._db().collection("lost_reports").stream()
+        items = [_dict_to_lost(d.to_dict() or {}) for d in docs]
+        items.sort(key=lambda r: r.id or 0, reverse=True)
+        return items
+
+    def create_found_report(self, report: FoundReport) -> FoundReport:
+        report_id = self._next_id("found_reports")
+        now = report.created_at or _utc_now()
+        report.id = report_id
+        report.created_at = now
+        self._db().collection("found_reports").document(str(report_id)).set(
+            {
+                "id": report_id,
+                "title": report.title,
+                "description": report.description,
+                "item_type": report.item_type,
+                "colour": report.colour,
+                "brand": report.brand,
+                "distinctive_features": report.distinctive_features,
+                "location_text": report.location_text,
+                "latitude": report.latitude,
+                "longitude": report.longitude,
+                "found_at": report.found_at,
+                "image_filename": report.image_filename,
+                "image_hash": report.image_hash,
+                "vision_analysis_json": report.vision_analysis_json,
+                "private_detail": report.private_detail,
+                "collection_location": report.collection_location,
+                "collection_instructions": report.collection_instructions,
+                "finder_name": report.finder_name,
+                "created_at": now,
+            }
+        )
+        return report
+
+    def get_found_report(self, report_id: int) -> FoundReport | None:
+        snap = self._db().collection("found_reports").document(str(report_id)).get()
+        if not getattr(snap, "exists", False):
+            return None
+        return _dict_to_found(snap.to_dict() or {})
+
+    def list_found_reports(self) -> list[FoundReport]:
+        docs = self._db().collection("found_reports").stream()
+        items = [_dict_to_found(d.to_dict() or {}) for d in docs]
+        items.sort(key=lambda r: r.id or 0, reverse=True)
+        return items
+
+    def get_found_report_by_image_hash(self, image_hash: str) -> FoundReport | None:
+        if not image_hash:
+            return None
+        matches = [r for r in self.list_found_reports() if r.image_hash == image_hash]
+        return matches[0] if matches else None
+
+    def update_found_vision_analysis(
+        self,
+        report_id: int,
+        analysis_json: str,
+        *,
+        item_type: str = "",
+        colour: str = "",
+        brand: str = "",
+        distinctive_features: str = "",
+    ) -> FoundReport | None:
+        doc_ref = self._db().collection("found_reports").document(str(report_id))
+        snap = doc_ref.get()
+        if not getattr(snap, "exists", False):
+            return None
+        data = snap.to_dict() or {}
+        updates = {"vision_analysis_json": analysis_json}
+        if item_type:
+            updates["item_type"] = item_type
+        if colour:
+            updates["colour"] = colour
+        if brand:
+            updates["brand"] = brand
+        if distinctive_features:
+            updates["distinctive_features"] = distinctive_features
+        data.update(updates)
+        doc_ref.set(data)
+        return _dict_to_found(data)
+
+    def create_or_update_match(
+        self,
+        lost_report_id: int,
+        found_report_id: int,
+        score: float,
+        reason: str,
+    ) -> MatchRecord:
+        existing = self._find_match_by_pair(lost_report_id, found_report_id)
+        if existing is not None:
+            doc_ref = self._db().collection("matches").document(str(existing.id))
+            data = {
+                "id": existing.id,
+                "lost_report_id": lost_report_id,
+                "found_report_id": found_report_id,
+                "score": score,
+                "reason": reason,
+                "status": existing.status,
+                "created_at": existing.created_at,
+            }
+            doc_ref.set(data)
+            return _dict_to_match(data)
+
+        match_id = self._next_id("matches")
+        now = _utc_now()
+        data = {
+            "id": match_id,
+            "lost_report_id": lost_report_id,
+            "found_report_id": found_report_id,
+            "score": score,
+            "reason": reason,
+            "status": "pending",
+            "created_at": now,
+        }
+        self._db().collection("matches").document(str(match_id)).set(data)
+        return _dict_to_match(data)
+
+    def _find_match_by_pair(self, lost_report_id: int, found_report_id: int) -> MatchRecord | None:
+        for doc in self._db().collection("matches").stream():
+            d = doc.to_dict() or {}
+            if d.get("lost_report_id") == lost_report_id and d.get("found_report_id") == found_report_id:
+                return _dict_to_match(d)
+        return None
+
+    def get_match(self, match_id: int) -> MatchRecord | None:
+        snap = self._db().collection("matches").document(str(match_id)).get()
+        if not getattr(snap, "exists", False):
+            return None
+        return _dict_to_match(snap.to_dict() or {})
+
+    def list_matches_for_lost_report(self, lost_report_id: int) -> list[MatchRecord]:
+        items = []
+        for doc in self._db().collection("matches").stream():
+            d = doc.to_dict() or {}
+            if d.get("lost_report_id") == lost_report_id:
+                items.append(_dict_to_match(d))
+        items.sort(key=lambda m: (-m.score, m.id or 0))
+        return items
+
+    def create_or_get_verification(
+        self,
+        match_id: int,
+        question: str,
+        max_attempts: int = 3,
+    ) -> VerificationSession:
+        existing = self.get_verification_by_match(match_id)
+        if existing is not None:
+            return existing
+
+        verif_id = self._next_id("verifications")
+        now = _utc_now()
+        data = {
+            "id": verif_id,
+            "match_id": match_id,
+            "question": question,
+            "attempts_used": 0,
+            "max_attempts": max_attempts,
+            "status": "pending",
+            "last_answer": "",
+            "created_at": now,
+            "updated_at": now,
+        }
+        self._db().collection("verifications").document(str(match_id)).set(data)
+        return _dict_to_verification(data)
+
+    def get_verification_by_match(self, match_id: int) -> VerificationSession | None:
+        snap = self._db().collection("verifications").document(str(match_id)).get()
+        if not getattr(snap, "exists", False):
+            return None
+        return _dict_to_verification(snap.to_dict() or {})
+
+    def record_verification_attempt(
+        self,
+        match_id: int,
+        answer: str,
+        passed: bool,
+    ) -> VerificationSession:
+        doc_ref = self._db().collection("verifications").document(str(match_id))
+        snap = doc_ref.get()
+        if not getattr(snap, "exists", False):
+            raise ValueError(f"Verification session not found for match {match_id}")
+
+        data = snap.to_dict() or {}
+        session = _dict_to_verification(data)
+        if session.status in ("passed", "locked"):
+            return session
+
+        new_attempts = session.attempts_used + 1
+        if passed:
+            new_status = "passed"
+            match_ref = self._db().collection("matches").document(str(match_id))
+            match_snap = match_ref.get()
+            if getattr(match_snap, "exists", False):
+                m_data = match_snap.to_dict() or {}
+                m_data["status"] = "verified"
+                match_ref.set(m_data)
+        elif new_attempts >= session.max_attempts:
+            new_status = "locked"
+        else:
+            new_status = "pending"
+
+        now = _utc_now()
+        data.update(
+            {
+                "attempts_used": new_attempts,
+                "status": new_status,
+                "last_answer": answer,
+                "updated_at": now,
+            }
+        )
+        doc_ref.set(data)
+        return _dict_to_verification(data)
+
+    def create_notification(
+        self,
+        match_id: int,
+        recipient_name: str,
+        message: str,
+        collection_location: str,
+        collection_instructions: str,
+    ) -> NotificationRecord:
+        existing = self.get_notification_by_match(match_id)
+        notif_id = existing.id if existing else self._next_id("notifications")
+        created_at = existing.created_at if existing else _utc_now()
+        data = {
+            "id": notif_id,
+            "match_id": match_id,
+            "recipient_name": recipient_name,
+            "message": message,
+            "collection_location": collection_location,
+            "collection_instructions": collection_instructions,
+            "created_at": created_at,
+        }
+        self._db().collection("notifications").document(str(match_id)).set(data)
+        return _dict_to_notification(data)
+
+    def get_notification_by_match(self, match_id: int) -> NotificationRecord | None:
+        snap = self._db().collection("notifications").document(str(match_id)).get()
+        if not getattr(snap, "exists", False):
+            return None
+        return _dict_to_notification(snap.to_dict() or {})
+
+
+def _dict_to_lost(d: dict) -> LostReport:
+    return LostReport(
+        id=d.get("id"),
+        title=d.get("title", ""),
+        description=d.get("description", ""),
+        item_type=d.get("item_type", ""),
+        colour=d.get("colour", ""),
+        brand=d.get("brand", ""),
+        distinctive_features=d.get("distinctive_features", ""),
+        location_text=d.get("location_text", ""),
+        latitude=d.get("latitude"),
+        longitude=d.get("longitude"),
+        lost_at=d.get("lost_at", ""),
+        reporter_name=d.get("reporter_name", ""),
+        created_at=d.get("created_at", ""),
+    )
+
+
+def _dict_to_found(d: dict) -> FoundReport:
+    return FoundReport(
+        id=d.get("id"),
+        title=d.get("title", ""),
+        description=d.get("description", ""),
+        item_type=d.get("item_type", ""),
+        colour=d.get("colour", ""),
+        brand=d.get("brand", ""),
+        distinctive_features=d.get("distinctive_features", ""),
+        location_text=d.get("location_text", ""),
+        latitude=d.get("latitude"),
+        longitude=d.get("longitude"),
+        found_at=d.get("found_at", ""),
+        image_filename=d.get("image_filename", ""),
+        image_hash=d.get("image_hash", ""),
+        vision_analysis_json=d.get("vision_analysis_json", ""),
+        private_detail=d.get("private_detail", ""),
+        collection_location=d.get("collection_location", ""),
+        collection_instructions=d.get("collection_instructions", ""),
+        finder_name=d.get("finder_name", ""),
+        created_at=d.get("created_at", ""),
+    )
+
+
+def _dict_to_match(d: dict) -> MatchRecord:
+    return MatchRecord(
+        id=d.get("id"),
+        lost_report_id=int(d.get("lost_report_id", 0)),
+        found_report_id=int(d.get("found_report_id", 0)),
+        score=float(d.get("score", 0.0)),
+        reason=d.get("reason", ""),
+        status=d.get("status", "pending"),
+        created_at=d.get("created_at", ""),
+    )
+
+
+def _dict_to_verification(d: dict) -> VerificationSession:
+    return VerificationSession(
+        id=d.get("id"),
+        match_id=int(d.get("match_id", 0)),
+        question=d.get("question", ""),
+        attempts_used=int(d.get("attempts_used", 0)),
+        max_attempts=int(d.get("max_attempts", 3)),
+        status=d.get("status", "pending"),
+        last_answer=d.get("last_answer", ""),
+        created_at=d.get("created_at", ""),
+        updated_at=d.get("updated_at", ""),
+    )
+
+
+def _dict_to_notification(d: dict) -> NotificationRecord:
+    return NotificationRecord(
+        id=d.get("id"),
+        match_id=int(d.get("match_id", 0)),
+        recipient_name=d.get("recipient_name", ""),
+        message=d.get("message", ""),
+        collection_location=d.get("collection_location", ""),
+        collection_instructions=d.get("collection_instructions", ""),
+        created_at=d.get("created_at", ""),
+    )
+

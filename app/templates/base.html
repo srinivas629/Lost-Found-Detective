@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Lost &amp; Found Detective{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='13' width='8' height='8' rx='2.2' fill='%23080808'/%3E%3Crect x='13' y='13' width='8' height='8' rx='2.2' fill='%23080808'/%3E%3Crect x='13' y='3' width='8' height='8' rx='2.2' fill='%23426ae6'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/workflow.css') }}">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="site-header">
+    <a href="{{ url_for('index') }}" class="wordmark-link" aria-label="Lost &amp; Found Detective Home">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="3" y="13" width="8" height="8" rx="2.2" fill="#080808"/>
+        <rect x="13" y="13" width="8" height="8" rx="2.2" fill="#080808"/>
+        <rect x="13" y="3" width="8" height="8" rx="2.2" fill="#080808"/>
+        <rect x="7" y="7" width="5" height="5" rx="1.5" fill="#080808" opacity="0.35"/>
+      </svg>
+      <span class="wordmark-text">Lost &amp; Found Detective</span>
+    </a>
+
+    <div class="header-right">
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a href="{{ url_for('index') }}" class="nav-link">Home</a>
+        <a href="{{ url_for('report_lost') }}" class="nav-link">Report lost</a>
+        <a href="{{ url_for('report_found') }}" class="nav-link">Report found</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="workflow-main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-columns">
+      <div class="footer-col--brand">
+        <div class="footer-brand-head">
+          <span class="footer-brand-name">Lost &amp; Found Detective</span>
+        </div>
+        <p class="footer-tagline">Similarity scores suggest possible matches; ownership checks help verify claims.</p>
+      </div>
+      <div class="footer-col--explore">
+        <h2 class="footer-col-title">Actions</h2>
+        <ul class="footer-links">
+          <li><a href="{{ url_for('index') }}" class="footer-link">Landing page</a></li>
+          <li><a href="{{ url_for('report_lost') }}" class="footer-link">Report a lost item</a></li>
+          <li><a href="{{ url_for('report_found') }}" class="footer-link">Report a found item</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
+

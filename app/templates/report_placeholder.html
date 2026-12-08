@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ title }} — Lost &amp; Found Detective</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="site-header">
+    <a href="{{ url_for('index') }}" class="wordmark-link" aria-label="Lost &amp; Found Detective Home">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="3" y="13" width="8" height="8" rx="2.2" fill="#080808"/>
+        <rect x="13" y="13" width="8" height="8" rx="2.2" fill="#080808"/>
+        <rect x="13" y="3" width="8" height="8" rx="2.2" fill="#080808"/>
+        <rect x="7" y="7" width="5" height="5" rx="1.5" fill="#080808" opacity="0.35"/>
+      </svg>
+      <span class="wordmark-text">Lost &amp; Found Detective</span>
+    </a>
+
+    <div class="header-right">
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a href="{{ url_for('index') }}" class="nav-link">Home</a>
+        <a href="{{ url_for('report_lost') }}" class="nav-link">Report lost</a>
+        <a href="{{ url_for('report_found') }}" class="nav-link">Report found</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="placeholder-main">
+    <section class="placeholder-card" aria-labelledby="placeholder-heading">
+      <span class="step-pill {% if report_kind == 'lost' %}step-pill--report{% else %}step-pill--verify{% endif %}">
+        Coming Soon — Placeholder
+      </span>
+      <h1 id="placeholder-heading" class="placeholder-title">{{ title }}</h1>
+      <p class="placeholder-copy">
+        {% if report_kind == 'lost' %}
+          This is a temporary placeholder route for submitting a lost-item report. The full form and matching workflow will be added in a later step.
+        {% else %}
+          This is a temporary placeholder route for submitting a found-item report and photo. The full form and Vision Agent workflow will be added in a later step.
+        {% endif %}
+      </p>
+      <div class="placeholder-actions">
+        <a href="{{ url_for('index') }}" class="pill-btn hero-cta hero-cta--primary">Back to landing page</a>
+        {% if report_kind == 'lost' %}
+          <a href="{{ url_for('report_found') }}" class="pill-btn hero-cta hero-cta--secondary">Report a found item</a>
+        {% else %}
+          <a href="{{ url_for('report_lost') }}" class="pill-btn hero-cta hero-cta--secondary">Report a lost item</a>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+</body>
+</html>
+

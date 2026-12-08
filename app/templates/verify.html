@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Ownership Check — Lost &amp; Found Detective{% endblock %}
+
+{% block content %}
+<section class="workflow-card" aria-labelledby="verify-heading">
+  <span class="step-pill step-pill--verify">Verify</span>
+  <h1 id="verify-heading" class="workflow-title">Ownership check for "{{ found.title }}"</h1>
+  <p class="workflow-lead">Answer the question below based on a private detail supplied by the finder. This is an ownership check, not guaranteed proof of legal identity.</p>
+
+  <div class="notice-box">
+    <p><strong>Question:</strong> {{ verification.question }}</p>
+    <p class="match-meta">
+      Attempts used: {{ verification.attempts_used }} of {{ verification.max_attempts }}
+      ({{ verification.attempts_remaining }} remaining)
+    </p>
+  </div>
+
+  {% if error_msg %}
+    <div class="alert alert--error" role="alert" aria-live="polite">{{ error_msg }}</div>
+  {% elif feedback %}
+    <div class="alert {% if verification.status == 'locked' %}alert--error{% else %}alert--warning{% endif %}" role="status" aria-live="polite">
+      {{ feedback }}
+    </div>
+  {% endif %}
+
+  {% if verification.status == 'locked' %}
+    <div class="alert alert--error" role="alert">
+      Verification is locked after reaching the maximum number of attempts.
+    </div>
+  {% else %}
+    <form method="post" action="{{ url_for('verify_match', match_id=match.id) }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div class="form-field form-field--full">
+          <label class="form-label" for="answer">Your answer *</label>
+          <input class="form-input" id="answer" name="answer" type="text" maxlength="300" required
+                 aria-describedby="answer-hint">
+          <span class="form-hint" id="answer-hint">Collection instructions are shown only if your answer passes this check.</span>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="pill-btn hero-cta hero-cta--primary">Submit answer</button>
+        <a href="{{ url_for('view_matches', lost_id=lost.id) }}" class="pill-btn hero-cta hero-cta--secondary">Back to matches</a>
+      </div>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}
+

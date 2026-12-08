@@ -1,0 +1,1991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lost &amp; Found Detective — AI-Powered Lost &amp; Found Platform</title>
+  <meta name="description" content="Lost something? Our AI detectives will find it. An AI-powered Lost &amp; Found platform that connects lost-item reports with found-item submissions.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Grounds */
+      --bg-page: #ffffff;
+      --bg-canvas: #fefdf7;
+      --bg-sheet: #fefbf7;
+      --bg-tile: #fefbf6;
+      --bg-row: #fafbf6;
+
+      /* Ink */
+      --ink-primary: #080808;
+      --ink-strong: #111111;
+      --ink-muted: #555555;
+      --ink-footer: #333333;
+      --ink-counter: #666666;
+      --ink-link-muted: #666666;
+
+      /* Rules */
+      --rule-header: #cccccc;
+      --rule-sheet: #dddddd;
+      --rule-row: #d6d5ce;
+      --rule-hairline: #ecece9;
+      --rule-tile: #eeeeee;
+      --rule-dashed: #e4e4e4;
+
+      /* Accents */
+      --accent-cobalt: #426ae6;
+      --accent-analyze-bg: #e8edff;
+      --accent-recover: #4c74e8;
+      --accent-verify: #4a6b9c;
+      --accent-verify-light: #7897c6;
+      --accent-match-bg: #e7e9ff;
+
+      /* Tags */
+      --tag-vision-bg: #f3f6ff;
+      --tag-vision-ink: #4a6491;
+      --tag-matcher-bg: #f2f7f1;
+      --tag-matcher-ink: #466b3d;
+      --tag-verifier-bg: #f8f3fc;
+      --tag-verifier-ink: #795587;
+      --tag-notifier-bg: #f8f6f1;
+      --tag-notifier-ink: #78664e;
+
+      /* Phone screens */
+      --phone-navy: #172b3d;
+      --phone-bubble-in: #f4f6f8;
+      --phone-card: #f6f7f8;
+      --evidence-box: #f3f4f6;
+
+      /* Typography */
+      --font-serif: 'Lora', Georgia, serif;
+      --font-sans: 'Arimo', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    /* Accessibility: Skip link & Focus styles */
+    .skip-link {
+      position: absolute;
+      top: -100px;
+      left: 16px;
+      z-index: 1000;
+      background: var(--ink-strong);
+      color: #ffffff;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: top 150ms ease;
+    }
+
+    .skip-link:focus {
+      top: 16px;
+      outline: 3px solid var(--accent-cobalt);
+      outline-offset: 2px;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--accent-cobalt);
+      outline-offset: 3px;
+    }
+
+    /* ==========================================================================
+       HERO & HEADER
+       ========================================================================== */
+    .hero-wrapper {
+      position: relative;
+      width: 100%;
+      height: 740px;
+      overflow: hidden;
+      background: linear-gradient(180deg, #98b4c9 0%, #d8eceb 55%, #fefdf7 100%);
+    }
+
+    .hero-sky {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      pointer-events: none;
+      will-change: transform;
+      transform: scale(1.03);
+      transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hero-sky.is-loaded {
+      transform: scale(1);
+    }
+
+    /* Soft readability veil so headline contrast is crisp over any cloud detail */
+    .hero-veil {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 68% 58% at 50% 54%, rgba(254, 253, 247, 0.72) 0%, rgba(254, 253, 247, 0.28) 65%, rgba(254, 253, 247, 0) 100%);
+      pointer-events: none;
+    }
+
+    .site-header {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px 0 28px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    .wordmark-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      min-height: 44px;
+    }
+
+    .wordmark-text {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: 34px;
+      line-height: 1;
+      letter-spacing: -1.5px;
+      color: var(--ink-primary);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 35px;
+    }
+
+    .main-nav {
+      display: flex;
+      align-items: center;
+      gap: 35px;
+    }
+
+    .nav-link {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      font-family: var(--font-sans);
+      font-size: 18px;
+      font-weight: 400;
+      color: var(--ink-primary);
+      text-decoration: none;
+    }
+
+    .nav-link::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: 8px;
+      width: 100%;
+      height: 1px;
+      background-color: var(--ink-primary);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 180ms ease;
+    }
+
+    .nav-link:hover::after,
+    .nav-link:focus-visible::after {
+      transform: scaleX(1);
+    }
+
+    /* Pills */
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-decoration: none;
+      font-family: var(--font-sans);
+      font-weight: 400;
+      cursor: pointer;
+      transition: transform 120ms ease, background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .pill-btn .emblem-icon {
+      transition: transform 200ms cubic-bezier(0.3, 0.7, 0.4, 1);
+    }
+
+    .pill-btn:hover .emblem-icon {
+      transform: rotate(90deg);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.97);
+    }
+
+    .header-pill {
+      height: 42px;
+      padding: 10px 18px;
+      border-radius: 30px;
+      border: 1px solid var(--rule-header);
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--ink-strong);
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .header-pill:hover {
+      background: #ffffff;
+      border-color: var(--ink-strong);
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-top: 151px; /* 215px below header top */
+      padding: 0 24px;
+    }
+
+    .hero-headline {
+      font-family: var(--font-serif);
+      font-weight: 500;
+      font-size: 80px;
+      line-height: 82px;
+      letter-spacing: -2.5px;
+      color: var(--ink-primary);
+    }
+
+    .hero-line-mask {
+      display: block;
+      overflow: hidden;
+      padding-bottom: 4px;
+      margin-bottom: -4px;
+    }
+
+    .hero-line {
+      display: block;
+      transform: translateY(105%);
+      opacity: 0;
+      transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1), opacity 600ms ease;
+    }
+
+    .hero-line.is-visible {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .hero-desc {
+      margin-top: 25px;
+      max-width: 620px;
+      font-family: var(--font-sans);
+      font-size: 18px;
+      line-height: 26px;
+      color: var(--ink-muted);
+      opacity: 0;
+      transition: opacity 400ms ease;
+    }
+
+    .hero-desc.is-visible {
+      opacity: 1;
+    }
+
+    .hero-cta {
+      margin-top: 32px;
+      height: 50px;
+      padding: 14px 28px;
+      border-radius: 40px;
+      background-color: var(--accent-cobalt);
+      color: #ffffff;
+      font-size: 16px;
+      line-height: 1;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 400ms ease, transform 400ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease;
+    }
+
+    .hero-cta.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hero-cta:hover {
+      background-color: #345ad4;
+    }
+
+    /* ==========================================================================
+       READING CANVAS & CASE FILE
+       ========================================================================== */
+    .reading-canvas {
+      position: relative;
+      z-index: 6;
+      max-width: 1302px;
+      margin: 0 auto;
+      background-color: var(--bg-canvas);
+      border-radius: 0 0 28px 28px;
+      padding: 62px 59px 62px;
+    }
+
+    /* Case File Tabs */
+    .case-tabs-bar {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      width: 100%;
+    }
+
+    .case-tabs {
+      display: flex;
+      flex: 1;
+      list-style: none;
+    }
+
+    .case-tab-item {
+      flex: 1;
+      display: flex;
+    }
+
+    .case-tab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 46px;
+      padding: 14px 20px;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--rule-sheet);
+      margin-left: -1px;
+      font-family: var(--font-sans);
+      font-size: 18px;
+      font-weight: 400;
+      color: var(--ink-primary);
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 150ms ease, border-radius 150ms ease, background-color 150ms ease;
+    }
+
+    .case-tab-item:first-child .case-tab {
+      margin-left: 0;
+      border-radius: 12px 0 0 12px;
+    }
+
+    .case-tab-item:last-child .case-tab {
+      border-radius: 0 12px 12px 0;
+    }
+
+    /* Middle three tabs round their bottom corners at 18px and hang slightly */
+    .case-tab-item:nth-child(2) .case-tab,
+    .case-tab-item:nth-child(3) .case-tab,
+    .case-tab-item:nth-child(4) .case-tab {
+      border-radius: 0 0 18px 18px;
+    }
+
+    .case-tab:hover,
+    .case-tab.is-active {
+      background-color: var(--bg-row);
+      border-radius: 0 0 18px 18px;
+      transform: translateY(2px);
+    }
+
+    .case-counter {
+      position: absolute;
+      right: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      color: var(--ink-counter);
+      pointer-events: none;
+    }
+
+    /* Case Sheet */
+    .case-sheet {
+      margin-top: 50px;
+      background-color: var(--bg-sheet);
+      border: 1px solid var(--rule-sheet);
+      border-radius: 28px;
+      padding: 24px 28px;
+    }
+
+    .case-row {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1px 1fr;
+      align-items: center;
+      gap: 0 40px;
+      min-height: 493px;
+      padding: 62px 28px;
+      background-color: var(--bg-row);
+    }
+
+    .case-row:first-child {
+      border-radius: 20px 20px 0 0;
+    }
+
+    .case-row:last-child {
+      border-radius: 0 0 28px 28px;
+    }
+
+    /* Animated bottom rule between rows */
+    .case-row:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background-color: var(--rule-row);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .case-row.is-revealed:not(:last-child)::after {
+      transform: scaleX(1);
+    }
+
+    .case-hairline {
+      width: 1px;
+      height: 100%;
+      min-height: 300px;
+      background-color: var(--rule-hairline);
+      align-self: stretch;
+    }
+
+    .case-text {
+      max-width: 480px;
+    }
+
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 16px;
+      border-radius: 30px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      line-height: 1;
+      border: 1px solid currentColor;
+    }
+
+    .step-pill--report {
+      color: var(--accent-cobalt);
+      background: transparent;
+    }
+
+    .step-pill--analyze {
+      color: var(--ink-muted);
+      background: transparent;
+    }
+
+    .step-pill--match {
+      color: var(--ink-muted);
+      background: var(--accent-match-bg);
+      border-color: var(--accent-match-bg);
+    }
+
+    .step-pill--verify {
+      color: var(--accent-verify);
+      background: transparent;
+      border-color: var(--accent-verify-light);
+    }
+
+    .step-pill--recover {
+      color: #ffffff;
+      background: var(--accent-recover);
+      border-color: var(--accent-recover);
+    }
+
+    .case-title {
+      margin-top: 18px;
+      font-family: var(--font-serif);
+      font-weight: 500;
+      font-size: 40px;
+      line-height: 46px;
+      letter-spacing: -0.8px;
+      color: var(--ink-primary);
+    }
+
+    .case-title--recover {
+      color: var(--accent-recover);
+    }
+
+    .case-copy {
+      margin-top: 30px;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 22px;
+      color: var(--ink-muted);
+      max-width: 480px;
+    }
+
+    .case-art {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .art-settle {
+      transform: scale(1.04);
+      opacity: 0.92;
+      transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1) 180ms, opacity 500ms ease 180ms;
+    }
+
+    .case-row.is-revealed .art-settle {
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    .case-illustration {
+      display: block;
+      width: 300px;
+      height: 210px;
+      object-fit: contain;
+    }
+
+    .chip-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 20px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 18px;
+      font-family: var(--font-sans);
+      line-height: 1;
+    }
+
+    .chip--lost {
+      padding: 9px 18px;
+      background-color: var(--accent-cobalt);
+      color: #ffffff;
+      font-size: 16px;
+    }
+
+    .chip--found {
+      padding: 9px 18px;
+      background-color: var(--ink-strong);
+      color: #ffffff;
+      font-size: 16px;
+    }
+
+    .chip--score {
+      padding: 9px 16px;
+      background-color: var(--bg-row);
+      color: var(--ink-primary);
+      border: 1px solid var(--rule-sheet);
+      font-size: 14px;
+    }
+
+    /* Analyse Dashed Evidence Zone */
+    .evidence-zone {
+      width: 248px;
+      padding: 20px;
+      border: 1px dashed var(--rule-dashed);
+      border-radius: 28px;
+      background-color: var(--bg-page);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .analyze-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 25px;
+      background-color: var(--accent-analyze-bg);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 1;
+    }
+
+    .evidence-box {
+      margin-top: 18px;
+      width: 100%;
+      padding: 14px;
+      border-radius: 8px;
+      background-color: var(--evidence-box);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--ink-primary);
+    }
+
+    .evidence-box strong {
+      font-weight: 700;
+    }
+
+    /* Verify & Recover two-column rows (1.15 : 1, 40px gap, no hairline) */
+    .case-row--split {
+      grid-template-columns: 1.15fr 1fr;
+      gap: 40px;
+    }
+
+    .verify-stage {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      width: 100%;
+      min-height: 410px;
+    }
+
+    .priya-cutout {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 285px;
+      height: 210px;
+      object-fit: contain;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .recover-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    /* Phone Device Frame (Portrait 390 / 844) */
+    .phone-frame {
+      position: relative;
+      z-index: 1;
+      width: 195px;
+      aspect-ratio: 390 / 844;
+      background-color: var(--phone-navy);
+      border: 6px solid #0e1d2b;
+      border-radius: 26px;
+      padding: 14px;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .phone-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9px;
+      color: rgba(255, 255, 255, 0.72);
+      margin-bottom: 10px;
+    }
+
+    .phone-notch {
+      width: 44px;
+      height: 8px;
+      border-radius: 6px;
+      background-color: #0e1d2b;
+      margin: 0 auto 8px;
+    }
+
+    .phone-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .phone-header-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .phone-chat {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 14px;
+      font-size: 12px;
+      line-height: 16px;
+    }
+
+    .chat-bubble {
+      padding: 9px 11px;
+      border-radius: 10px;
+      max-width: 90%;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 320ms ease, transform 320ms ease;
+    }
+
+    .chat-bubble.is-shown {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .chat-bubble--in {
+      align-self: flex-start;
+      background-color: var(--phone-bubble-in);
+      color: var(--ink-strong);
+      border-bottom-left-radius: 3px;
+    }
+
+    .chat-bubble--out {
+      align-self: flex-end;
+      background-color: var(--accent-cobalt);
+      color: #ffffff;
+      border-bottom-right-radius: 3px;
+    }
+
+    .chat-verified {
+      margin-top: 6px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #9ec0f0;
+      opacity: 0;
+      transition: opacity 320ms ease;
+    }
+
+    .chat-verified.is-shown {
+      opacity: 1;
+    }
+
+    /* Recover Phone Screen */
+    .phone-item-card {
+      margin-top: 12px;
+      background-color: var(--phone-card);
+      border-radius: 12px;
+      padding: 8px;
+      color: var(--ink-strong);
+    }
+
+    .phone-wallet-img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .phone-item-title {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--ink-strong);
+    }
+
+    .phone-item-sub {
+      margin-top: 2px;
+      font-size: 10px;
+      color: var(--ink-muted);
+    }
+
+    .phone-pickup-note {
+      margin-top: 12px;
+      font-size: 10px;
+      line-height: 14px;
+      color: #9ec0f0;
+      text-align: center;
+    }
+
+    .phone-collect-btn {
+      margin-top: auto;
+      width: 100%;
+      padding: 10px 12px;
+      border: none;
+      border-radius: 14px;
+      background-color: var(--accent-cobalt);
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 400;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 150ms ease, transform 120ms ease;
+    }
+
+    .phone-collect-btn:hover {
+      background-color: #345ad4;
+    }
+
+    .phone-collect-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* ==========================================================================
+       AGENTS SECTION
+       ========================================================================== */
+    .section-container {
+      max-width: 1302px;
+      margin: 0 auto;
+      padding: 0 59px;
+    }
+
+    .agents-section {
+      padding-top: 115px;
+    }
+
+    .section-title {
+      text-align: center;
+      font-family: var(--font-serif);
+      font-weight: 500;
+      font-size: 50px;
+      line-height: 56px;
+      letter-spacing: -1.1px;
+      color: var(--ink-primary);
+    }
+
+    .agents-grid {
+      margin-top: 60px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .agent-tile {
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-tile);
+      border: 1px solid var(--rule-tile);
+      border-radius: 26px;
+      padding: 30px 28px;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 500ms ease, transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .agent-tile.is-revealed {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .agent-emblem {
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .agent-title {
+      margin-top: 24px;
+      font-family: var(--font-serif);
+      font-weight: 500;
+      font-size: 29px;
+      line-height: 1.2;
+      letter-spacing: -0.6px;
+      color: var(--ink-primary);
+    }
+
+    .agent-copy {
+      margin-top: 28px;
+      font-family: var(--font-sans);
+      font-size: 18px;
+      line-height: 26px;
+      color: var(--ink-muted);
+      flex: 1;
+    }
+
+    .agent-footer {
+      margin-top: 28px;
+      padding-top: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 24px;
+    }
+
+    .agent-tag {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+
+    .agent-tag--vision {
+      background-color: var(--tag-vision-bg);
+      color: var(--tag-vision-ink);
+    }
+
+    .agent-tag--matcher {
+      background-color: var(--tag-matcher-bg);
+      color: var(--tag-matcher-ink);
+    }
+
+    .agent-tag--verifier {
+      background-color: var(--tag-verifier-bg);
+      color: var(--tag-verifier-ink);
+    }
+
+    .agent-tag--notifier {
+      background-color: var(--tag-notifier-bg);
+      color: var(--tag-notifier-ink);
+    }
+
+    .agent-github {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      color: var(--ink-link-muted);
+      text-decoration: none;
+      transition: color 150ms ease;
+    }
+
+    .agent-tile:hover .agent-github,
+    .agent-github:hover {
+      color: var(--ink-primary);
+    }
+
+    /* ==========================================================================
+       TECH STACK SECTION
+       ========================================================================== */
+    .stack-section {
+      padding-top: 120px;
+    }
+
+    .stack-grid {
+      margin-top: 60px;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 20px;
+    }
+
+    .stack-tile {
+      background-color: var(--bg-tile);
+      border: 1px solid var(--rule-tile);
+      border-radius: 22px;
+      padding: 24px;
+      opacity: 0;
+      transition: opacity 400ms ease;
+    }
+
+    .stack-tile.is-revealed {
+      opacity: 1;
+    }
+
+    .stack-name {
+      font-family: var(--font-serif);
+      font-weight: 500;
+      font-size: 24px;
+      line-height: 1.2;
+      letter-spacing: -0.4px;
+      color: var(--ink-primary);
+    }
+
+    .stack-desc {
+      margin-top: 18px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--ink-muted);
+    }
+
+    /* ==========================================================================
+       FOOTER
+       ========================================================================== */
+    .site-footer {
+      position: relative;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 65px 4.6% 60px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 40px;
+    }
+
+    .footer-columns {
+      display: flex;
+      align-items: flex-start;
+      gap: 40px;
+      flex-wrap: wrap;
+    }
+
+    .footer-col--brand {
+      width: 190px;
+    }
+
+    .footer-col--explore,
+    .footer-col--connect {
+      width: 180px;
+    }
+
+    .footer-brand-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .footer-brand-name {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: 21px;
+      line-height: 23px;
+      color: var(--ink-primary);
+    }
+
+    .footer-tagline {
+      margin-top: 25px;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 22px;
+      color: var(--ink-muted);
+    }
+
+    .footer-col-title {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--ink-muted);
+      margin-bottom: 20px;
+    }
+
+    .footer-links {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .footer-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      color: var(--ink-footer);
+      text-decoration: none;
+      transition: color 150ms ease;
+    }
+
+    .footer-link:hover {
+      color: var(--ink-primary);
+    }
+
+    .footer-github-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 16px;
+      color: var(--ink-footer);
+      text-decoration: none;
+      margin-bottom: 8px;
+    }
+
+    .footer-github-row:hover {
+      color: var(--ink-primary);
+    }
+
+    .footer-handle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+
+    .footer-built-label {
+      margin-top: 28px;
+      margin-bottom: 10px;
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+
+    .hackathon-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 30px;
+      background-color: var(--ink-strong);
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .back-top-btn {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background-color: var(--ink-strong);
+      color: #ffffff;
+      text-decoration: none;
+      flex-shrink: 0;
+      margin-right: 25px;
+      transition: transform 150ms ease, background-color 150ms ease;
+    }
+
+    .back-top-btn:hover {
+      transform: translateY(-2px);
+      background-color: var(--accent-cobalt);
+    }
+
+    /* ==========================================================================
+       RESPONSIVE
+       ========================================================================== */
+    @media (max-width: 1100px) {
+      .reading-canvas {
+        margin: 0 30px;
+        padding: 48px 30px;
+      }
+
+      .section-container {
+        padding: 0 30px;
+      }
+
+      .case-row--split {
+        gap: 24px;
+      }
+
+      .priya-cutout {
+        width: 220px;
+        height: 162px;
+      }
+
+      .stack-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (max-width: 900px) {
+      .hero-wrapper {
+        height: 650px;
+      }
+
+      .main-nav {
+        display: none;
+      }
+
+      .wordmark-text {
+        font-size: 24px;
+        letter-spacing: -0.8px;
+      }
+
+      .hero-content {
+        margin-top: 120px;
+      }
+
+      .hero-headline {
+        font-size: 52px;
+        line-height: 56px;
+        letter-spacing: -1.5px;
+      }
+
+      .reading-canvas {
+        margin: 0 16px;
+        padding: 36px 16px;
+      }
+
+      .section-container {
+        padding: 0 16px;
+      }
+
+      .case-tabs {
+        flex-wrap: wrap;
+      }
+
+      .case-tab-item {
+        flex: 1 1 33.333%;
+      }
+
+      .case-tab {
+        font-size: 14px;
+        padding: 12px 10px;
+      }
+
+      .case-counter {
+        display: none;
+      }
+
+      .case-sheet {
+        padding: 16px;
+      }
+
+      .case-row,
+      .case-row--split {
+        grid-template-columns: 1fr;
+        gap: 32px;
+        min-height: auto;
+        padding: 36px 22px;
+      }
+
+      .case-hairline {
+        display: none;
+      }
+
+      .case-title {
+        font-size: 30px;
+        line-height: 36px;
+      }
+
+      .verify-stage {
+        justify-content: center;
+        min-height: auto;
+        padding-bottom: 0;
+      }
+
+      .priya-cutout {
+        position: static;
+        width: 180px;
+        height: 132px;
+        margin-right: -24px;
+        align-self: flex-end;
+      }
+
+      .agents-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .stack-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .section-title {
+        font-size: 36px;
+        line-height: 42px;
+      }
+
+      .site-footer {
+        flex-direction: column;
+      }
+
+      .back-top-btn {
+        margin-right: 0;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .hero-headline {
+        font-size: 42px;
+        line-height: 46px;
+      }
+
+      .header-pill {
+        display: none;
+      }
+
+      .case-title {
+        font-size: 27px;
+        line-height: 33px;
+      }
+
+      .priya-cutout {
+        display: none;
+      }
+
+      .stack-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ==========================================================================
+       REDUCED MOTION
+       ========================================================================== */
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      .hero-sky,
+      .hero-line,
+      .hero-desc,
+      .hero-cta,
+      .case-row::after,
+      .art-settle,
+      .chat-bubble,
+      .chat-verified,
+      .agent-tile,
+      .stack-tile {
+        transition: none !important;
+        transform: none !important;
+        opacity: 1 !important;
+      }
+
+      .case-row:not(:last-child)::after {
+        transform: scaleX(1) !important;
+      }
+    }
+  </style>
+</head>
+<body id="top">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- ========================================================================
+       HERO & FLOATING HEADER
+       ======================================================================== -->
+  <div class="hero-wrapper">
+    <img
+      data-img="0"
+      src="https://tryjuice.ai/api/photos/74b74f83-4dbd-4dd9-bafa-967954983ba1/0.jpg"
+      alt="illustration: soft grainy painted sky fading from warm cream at the bottom through pale aqua to muted slate blue at the top with billowing cream and butter-yellow cumulus clouds"
+      class="hero-sky"
+      width="1440"
+      height="740"
+    >
+    <div class="hero-veil" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <a href="#top" class="wordmark-link" aria-label="Lost & Found Detective Home">
+        <!-- Stepped block emblem (black, 32px) -->
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="13" width="8" height="8" rx="2.2" fill="#080808"/>
+          <rect x="13" y="13" width="8" height="8" rx="2.2" fill="#080808"/>
+          <rect x="13" y="3" width="8" height="8" rx="2.2" fill="#080808"/>
+          <rect x="7" y="7" width="5" height="5" rx="1.5" fill="#080808" opacity="0.35"/>
+        </svg>
+        <span class="wordmark-text">Lost &amp; Found Detective</span>
+      </a>
+
+      <div class="header-right">
+        <nav class="main-nav" aria-label="Primary navigation">
+          <a href="#report" class="nav-link">Problem</a>
+          <a href="#solution" class="nav-link">Solution</a>
+          <a href="#how-it-works" class="nav-link">How it works</a>
+          <a href="#features" class="nav-link">Features</a>
+        </nav>
+
+        <a href="#demo" class="pill-btn header-pill">
+          <svg class="emblem-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="13" width="8" height="8" rx="2.2" fill="#111111"/>
+            <rect x="13" y="13" width="8" height="8" rx="2.2" fill="#111111"/>
+            <rect x="13" y="3" width="8" height="8" rx="2.2" fill="#111111"/>
+          </svg>
+          <span>Try the demo</span>
+        </a>
+      </div>
+    </header>
+
+    <section class="hero-content" aria-labelledby="hero-heading">
+      <h1 id="hero-heading" class="hero-headline">
+        <span class="hero-line-mask"><span class="hero-line">Lost something?</span></span>
+        <span class="hero-line-mask"><span class="hero-line">Our AI detectives</span></span>
+        <span class="hero-line-mask"><span class="hero-line">will find it.</span></span>
+      </h1>
+      <p class="hero-desc">An AI-powered Lost &amp; Found platform that connects lost-item reports with found-item submissions.</p>
+      <a href="#demo" id="demo" class="pill-btn hero-cta">
+        <svg class="emblem-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="13" width="8" height="8" rx="2.2" fill="#ffffff"/>
+          <rect x="13" y="13" width="8" height="8" rx="2.2" fill="#ffffff"/>
+          <rect x="13" y="3" width="8" height="8" rx="2.2" fill="#ffffff"/>
+        </svg>
+        <span>Try the demo</span>
+      </a>
+    </section>
+  </div>
+
+  <!-- ========================================================================
+       MAIN CONTENT
+       ======================================================================== -->
+  <main id="main-content">
+    <!-- Reading Canvas: Case File -->
+    <section id="how-it-works" class="reading-canvas" aria-label="How Lost and Found Detective works">
+      <!-- Case File Tabs -->
+      <div class="case-tabs-bar">
+        <ul class="case-tabs" role="tablist" aria-label="Case file steps">
+          <li class="case-tab-item" role="presentation">
+            <a href="#report" class="case-tab is-active" role="tab" aria-selected="true" data-step="1">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="8" y1="13" x2="16" y2="13"/>
+                <line x1="8" y1="17" x2="13" y2="17"/>
+              </svg>
+              <span>Report</span>
+            </a>
+          </li>
+          <li class="case-tab-item" role="presentation">
+            <a href="#analyse" class="case-tab" role="tab" aria-selected="false" data-step="2">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <span>Analyse</span>
+            </a>
+          </li>
+          <li class="case-tab-item" role="presentation">
+            <a href="#match" class="case-tab" role="tab" aria-selected="false" data-step="3">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+              <span>Match</span>
+            </a>
+          </li>
+          <li class="case-tab-item" role="presentation">
+            <a href="#verify" class="case-tab" role="tab" aria-selected="false" data-step="4">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+              <span>Verify</span>
+            </a>
+          </li>
+          <li class="case-tab-item" role="presentation">
+            <a href="#recover" class="case-tab" role="tab" aria-selected="false" data-step="5">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+                <line x1="4" y1="22" x2="4" y2="15"/>
+              </svg>
+              <span>Recover</span>
+            </a>
+          </li>
+        </ul>
+        <span class="case-counter" aria-label="5 of 5 steps">(5/5)</span>
+      </div>
+
+      <!-- Case Sheet -->
+      <div class="case-sheet">
+        <!-- Row 1: Report -->
+        <article id="report" class="case-row" aria-labelledby="row-report-title">
+          <div class="case-text">
+            <span class="step-pill step-pill--report">REPORT</span>
+            <h2 id="row-report-title" class="case-title">Report a lost or found item</h2>
+            <p class="case-copy">Someone reports a lost item, or a finder uploads a found item with a photo. The report includes a description, time, and approximate location.</p>
+          </div>
+          <div class="case-hairline" aria-hidden="true"></div>
+          <div class="case-art">
+            <img
+              data-img="1"
+              src="https://tryjuice.ai/api/photos/74b74f83-4dbd-4dd9-bafa-967954983ba1/1.webp"
+              alt="illustration: glossy cobalt house key with a rounded bow and four teeth lying above a scalloped cloud of soft lavender shadow cutout"
+              class="case-illustration art-settle"
+              width="300"
+              height="210"
+            >
+            <div class="chip-row">
+              <span class="chip chip--lost">Lost</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Row 2: Analyse -->
+        <article id="analyse" class="case-row" aria-labelledby="row-analyse-title">
+          <div class="case-text">
+            <span class="step-pill step-pill--analyze">ANALYZE</span>
+            <h2 id="row-analyse-title" class="case-title">AI reads the photo and details</h2>
+            <p class="case-copy">The Vision Agent recognises the item, its colour, brand, and distinctive marks. The description is parsed for key attributes.</p>
+          </div>
+          <div class="case-hairline" aria-hidden="true"></div>
+          <div class="case-art">
+            <div class="evidence-zone art-settle">
+              <div class="analyze-pill">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#426ae6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <span>Analyze</span>
+              </div>
+              <div class="evidence-box">
+                <div><strong>Item:</strong> House key</div>
+                <div><strong>Color:</strong> Cobalt blue</div>
+                <div><strong>Material:</strong> Metal</div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Row 3: Match -->
+        <article id="match" class="case-row" aria-labelledby="row-match-title">
+          <div class="case-text">
+            <span class="step-pill step-pill--match">MATCH</span>
+            <h2 id="row-match-title" class="case-title">Best match found: 88%</h2>
+            <p class="case-copy">The Matcher Agent compares the lost report against all found items by item type, color, description, time, and location. The top match is suggested.</p>
+          </div>
+          <div class="case-hairline" aria-hidden="true"></div>
+          <div class="case-art">
+            <img
+              data-img="2"
+              src="https://tryjuice.ai/api/photos/74b74f83-4dbd-4dd9-bafa-967954983ba1/2.webp"
+              alt="illustration: yellow instant camera with periwinkle lens ring on the left and periwinkle instant camera with yellow lens ring on the right angled outward cutout"
+              class="case-illustration art-settle"
+              width="300"
+              height="210"
+            >
+            <div class="chip-row">
+              <span class="chip chip--found">Found</span>
+              <span class="chip chip--score">88% match</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Row 4: Verify -->
+        <article id="verify" class="case-row case-row--split" aria-labelledby="row-verify-title">
+          <div class="case-text">
+            <span class="step-pill step-pill--verify">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              <span>VERIFY</span>
+            </span>
+            <h2 id="row-verify-title" class="case-title">Ownership verified</h2>
+            <p class="case-copy">The Verifier Agent asks the claimer a question only the real owner could answer — based on a detail the finder provided privately. This prevents false claims.</p>
+          </div>
+          <div class="verify-stage">
+            <img
+              data-img="3"
+              src="https://tryjuice.ai/api/photos/74b74f83-4dbd-4dd9-bafa-967954983ba1/3.webp"
+              alt="cutout: cheerful cartoon woman with dark skin, long black hair, round glasses, cobalt sweater and dark blue jeans, one hand raised explaining"
+              class="priya-cutout art-settle"
+              width="285"
+              height="210"
+            >
+            <div class="phone-frame" role="region" aria-label="Ownership verification chat preview">
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone-status" aria-hidden="true">
+                <span>2:34</span>
+                <span>5G</span>
+              </div>
+              <div class="phone-header">
+                <span class="phone-header-left">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6"/>
+                  </svg>
+                  <span>Priya</span>
+                </span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+              </div>
+              <div class="phone-chat" id="verify-chat">
+                <div class="chat-bubble chat-bubble--in" data-chat-step="1">Hi Rahul! Is the card in the front pocket a SBI card?</div>
+                <div class="chat-bubble chat-bubble--out" data-chat-step="2">Yes! It is.</div>
+                <div class="chat-verified" data-chat-step="3">&#10003; Ownership verified</div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Row 5: Recover -->
+        <article id="recover" class="case-row case-row--split" aria-labelledby="row-recover-title">
+          <div class="case-text">
+            <span class="step-pill step-pill--recover">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="13" width="8" height="8" rx="2.2" fill="#ffffff"/>
+                <rect x="13" y="13" width="8" height="8" rx="2.2" fill="#ffffff"/>
+                <rect x="13" y="3" width="8" height="8" rx="2.2" fill="#ffffff"/>
+              </svg>
+              <span>RECOVER</span>
+            </span>
+            <h2 id="row-recover-title" class="case-title case-title--recover">Item recovered!</h2>
+            <p class="case-copy">The Notifier Agent instantly informs the owner where and how to collect the item. The finder is also notified. Case closed.</p>
+          </div>
+          <div class="recover-stage">
+            <div class="phone-frame art-settle" role="region" aria-label="Item recovery notification preview">
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone-status" aria-hidden="true">
+                <span>2:36</span>
+                <span>5G</span>
+              </div>
+              <div class="phone-header">
+                <span class="phone-header-left">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6"/>
+                  </svg>
+                  <span>Security Desk</span>
+                </span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+              </div>
+              <div class="phone-item-card">
+                <img
+                  data-img="4"
+                  src="https://tryjuice.ai/api/photos/74b74f83-4dbd-4dd9-bafa-967954983ba1/4.jpg"
+                  alt="close product photograph of a folded black leather wallet on a pale neutral surface with soft even light"
+                  class="phone-wallet-img"
+                  width="220"
+                  height="220"
+                >
+                <div class="phone-item-title">Black Leather Wallet</div>
+                <div class="phone-item-sub">Found near the library</div>
+              </div>
+              <p class="phone-pickup-note">Pickup at the security desk, Gate 2</p>
+              <button type="button" class="phone-collect-btn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="3" y="13" width="8" height="8" rx="2.2" fill="#ffffff"/>
+                  <rect x="13" y="13" width="8" height="8" rx="2.2" fill="#ffffff"/>
+                  <rect x="13" y="3" width="8" height="8" rx="2.2" fill="#ffffff"/>
+                </svg>
+                <span>Collect item</span>
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         AGENTS SECTION
+         ====================================================================== -->
+    <section id="solution" class="section-container agents-section" aria-labelledby="agents-heading">
+      <h2 id="agents-heading" class="section-title">How our AI agents work</h2>
+
+      <div id="features" class="agents-grid">
+        <!-- Vision Agent -->
+        <article class="agent-tile">
+          <div class="agent-emblem" aria-hidden="true">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#426ae6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              <path d="M11 8v6M8 11h6" stroke="#7897c6"/>
+            </svg>
+          </div>
+          <h3 class="agent-title">Vision Agent</h3>
+          <p class="agent-copy">Reads the photo and recognises the item, its color, brand, and distinctive marks using AI.</p>
+          <div class="agent-footer">
+            <span class="agent-tag agent-tag--vision">VISION</span>
+            <a href="https://github.com" class="agent-github" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+          </div>
+        </article>
+
+        <!-- Matcher Agent -->
+        <article class="agent-tile">
+          <div class="agent-emblem" aria-hidden="true">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#426ae6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="8" y="8" width="12" height="13" rx="2"/>
+              <path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2" stroke="#7897c6"/>
+            </svg>
+          </div>
+          <h3 class="agent-title">Matcher Agent</h3>
+          <p class="agent-copy">Compares lost reports with found items using item type, color, description, time, and location to suggest the best match.</p>
+          <div class="agent-footer">
+            <span class="agent-tag agent-tag--matcher">MATCHER</span>
+            <a href="https://github.com" class="agent-github" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+          </div>
+        </article>
+
+        <!-- Verifier Agent -->
+        <article class="agent-tile">
+          <div class="agent-emblem" aria-hidden="true">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#426ae6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <polyline points="9 12 11 14 15 10" stroke="#7897c6"/>
+            </svg>
+          </div>
+          <h3 class="agent-title">Verifier Agent</h3>
+          <p class="agent-copy">Asks the claimer a question only the real owner could answer, using a private detail provided by the finder.</p>
+          <div class="agent-footer">
+            <span class="agent-tag agent-tag--verifier">VERIFIER</span>
+            <a href="https://github.com" class="agent-github" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+          </div>
+        </article>
+
+        <!-- Notifier Agent -->
+        <article class="agent-tile">
+          <div class="agent-emblem" aria-hidden="true">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#426ae6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              <circle cx="18" cy="5" r="2.5" fill="#7897c6" stroke="none"/>
+            </svg>
+          </div>
+          <h3 class="agent-title">Notifier Agent</h3>
+          <p class="agent-copy">Instantly informs the owner when a match is found and guides them through the recovery process.</p>
+          <div class="agent-footer">
+            <span class="agent-tag agent-tag--notifier">NOTIFIER</span>
+            <a href="https://github.com" class="agent-github" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TECH STACK SECTION
+         ====================================================================== -->
+    <section id="tech" class="section-container stack-section" aria-labelledby="stack-heading">
+      <h2 id="stack-heading" class="section-title">Tech stack</h2>
+
+      <div class="stack-grid">
+        <article class="stack-tile">
+          <h3 class="stack-name">Python</h3>
+          <p class="stack-desc">Backend &amp; AI logic</p>
+        </article>
+        <article class="stack-tile">
+          <h3 class="stack-name">Flask</h3>
+          <p class="stack-desc">API server</p>
+        </article>
+        <article class="stack-tile">
+          <h3 class="stack-name">Gemini API</h3>
+          <p class="stack-desc">Vision &amp; reasoning</p>
+        </article>
+        <article class="stack-tile">
+          <h3 class="stack-name">Firebase</h3>
+          <p class="stack-desc">Data &amp; auth</p>
+        </article>
+        <article class="stack-tile">
+          <h3 class="stack-name">HTML / CSS</h3>
+          <p class="stack-desc">Frontend</p>
+        </article>
+        <article class="stack-tile">
+          <h3 class="stack-name">Pytest</h3>
+          <p class="stack-desc">Testing</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================================
+       FOOTER
+       ======================================================================== -->
+  <footer class="site-footer">
+    <div class="footer-columns">
+      <div class="footer-col--brand">
+        <div class="footer-brand-head">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="13" width="8" height="8" rx="2.2" fill="#080808"/>
+            <rect x="13" y="13" width="8" height="8" rx="2.2" fill="#080808"/>
+            <rect x="13" y="3" width="8" height="8" rx="2.2" fill="#080808"/>
+          </svg>
+          <span class="footer-brand-name">Lost &amp; Found<br>Detective</span>
+        </div>
+        <p class="footer-tagline">Lost something? Our AI<br>detectives will find it.</p>
+      </div>
+
+      <div class="footer-col--explore">
+        <h2 class="footer-col-title">Explore</h2>
+        <ul class="footer-links">
+          <li><a href="#report" class="footer-link">Problem</a></li>
+          <li><a href="#solution" class="footer-link">Solution</a></li>
+          <li><a href="#how-it-works" class="footer-link">How it works</a></li>
+          <li><a href="#features" class="footer-link">Features</a></li>
+          <li><a href="#top" class="footer-link">Back to top</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col--connect">
+        <h2 class="footer-col-title">Connect</h2>
+        <a href="https://github.com" class="footer-github-row" target="_blank" rel="noopener noreferrer">
+          <span>GitHub</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="7" y1="17" x2="17" y2="7"/>
+            <polyline points="7 7 17 7 17 17"/>
+          </svg>
+        </a>
+        <div class="footer-handle">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2z"/>
+          </svg>
+          <span>AKHIL TECH</span>
+        </div>
+        <p class="footer-built-label">Built with</p>
+        <span class="hackathon-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="13" width="8" height="8" rx="2.2" fill="#ffffff"/>
+            <rect x="13" y="13" width="8" height="8" rx="2.2" fill="#ffffff"/>
+            <rect x="13" y="3" width="8" height="8" rx="2.2" fill="#ffffff"/>
+          </svg>
+          <span>Hackerman '25</span>
+        </span>
+      </div>
+    </div>
+
+    <a href="#top" class="back-top-btn" aria-label="Back to top">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="3" y="13" width="8" height="8" rx="2.2" fill="#ffffff"/>
+        <rect x="13" y="13" width="8" height="8" rx="2.2" fill="#ffffff"/>
+        <rect x="13" y="3" width="8" height="8" rx="2.2" fill="#ffffff"/>
+      </svg>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7897c6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="18 15 12 9 6 15"/>
+      </svg>
+    </a>
+  </footer>
+
+  <script>
+    (function () {
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // 1. Hero Entrance on Load
+      const sky = document.querySelector('.hero-sky');
+      const heroLines = document.querySelectorAll('.hero-line');
+      const heroDesc = document.querySelector('.hero-desc');
+      const heroCta = document.querySelector('.hero-cta');
+
+      if (prefersReduced) {
+        if (sky) sky.classList.add('is-loaded');
+        heroLines.forEach(function (el) { el.classList.add('is-visible'); });
+        if (heroDesc) heroDesc.classList.add('is-visible');
+        if (heroCta) heroCta.classList.add('is-visible');
+      } else {
+        requestAnimationFrame(function () {
+          if (sky) sky.classList.add('is-loaded');
+          heroLines.forEach(function (el, idx) {
+            setTimeout(function () {
+              el.classList.add('is-visible');
+            }, 150 + idx * 90);
+          });
+          setTimeout(function () {
+            if (heroDesc) heroDesc.classList.add('is-visible');
+          }, 550);
+          setTimeout(function () {
+            if (heroCta) heroCta.classList.add('is-visible');
+          }, 650);
+        });
+      }
+
+      // 2. Hero Sky Parallax (80% scroll speed)
+      if (!prefersReduced && sky) {
+        let ticking = false;
+        window.addEventListener('scroll', function () {
+          if (!ticking) {
+            requestAnimationFrame(function () {
+              const y = window.scrollY;
+              if (y <= 800) {
+                sky.style.transform = 'translate3d(0, ' + (y * 0.2).toFixed(1) + 'px, 0)';
+              }
+              ticking = false;
+            });
+            ticking = true;
+          }
+        }, { passive: true });
+      }
+
+      // 3. Case File Tabs Active State
+      const tabs = document.querySelectorAll('.case-tab');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          tabs.forEach(function (t) {
+            t.classList.remove('is-active');
+            t.setAttribute('aria-selected', 'false');
+          });
+          tab.classList.add('is-active');
+          tab.setAttribute('aria-selected', 'true');
+        });
+      });
+
+      // 4. Scroll Reveals (Case Rows, Verify Signature Chat, Agents, Stack)
+      const caseRows = document.querySelectorAll('.case-row');
+      const agentTiles = document.querySelectorAll('.agent-tile');
+      const stackTiles = document.querySelectorAll('.stack-tile');
+      const chatSteps = document.querySelectorAll('[data-chat-step]');
+      let chatPlayed = false;
+
+      function playVerifyChat() {
+        if (chatPlayed) return;
+        chatPlayed = true;
+        if (prefersReduced) {
+          chatSteps.forEach(function (el) { el.classList.add('is-shown'); });
+          return;
+        }
+        const b1 = document.querySelector('[data-chat-step="1"]');
+        const b2 = document.querySelector('[data-chat-step="2"]');
+        const b3 = document.querySelector('[data-chat-step="3"]');
+        if (b1) b1.classList.add('is-shown');
+        setTimeout(function () { if (b2) b2.classList.add('is-shown'); }, 450);
+        setTimeout(function () { if (b3) b3.classList.add('is-shown'); }, 750);
+      }
+
+      if (prefersReduced || !('IntersectionObserver' in window)) {
+        caseRows.forEach(function (r) { r.classList.add('is-revealed'); });
+        agentTiles.forEach(function (t) { t.classList.add('is-revealed'); });
+        stackTiles.forEach(function (t) { t.classList.add('is-revealed'); });
+        playVerifyChat();
+      } else {
+        const rowObserver = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-revealed');
+              if (entry.target.id === 'verify') {
+                playVerifyChat();
+              }
+              rowObserver.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.18 });
+
+        caseRows.forEach(function (row) { rowObserver.observe(row); });
+
+        const agentsGrid = document.querySelector('.agents-grid');
+        if (agentsGrid) {
+          const agentsObserver = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                agentTiles.forEach(function (tile, idx) {
+                  setTimeout(function () {
+                    tile.classList.add('is-revealed');
+                  }, idx * 80);
+                });
+                agentsObserver.unobserve(entry.target);
+              }
+            });
+          }, { threshold: 0.15 });
+          agentsObserver.observe(agentsGrid);
+        }
+
+        const stackGrid = document.querySelector('.stack-grid');
+        if (stackGrid) {
+          const stackObserver = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                stackTiles.forEach(function (tile, idx) {
+                  setTimeout(function () {
+                    tile.classList.add('is-revealed');
+                  }, idx * 50);
+                });
+                stackObserver.unobserve(entry.target);
+              }
+            });
+          }, { threshold: 0.15 });
+          stackObserver.observe(stackGrid);
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

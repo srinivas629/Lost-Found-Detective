@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Collection Instructions — Lost &amp; Found Detective{% endblock %}
+
+{% block content %}
+<section class="workflow-card" aria-labelledby="result-heading">
+  <span class="step-pill step-pill--recover">Recover</span>
+  <h1 id="result-heading" class="workflow-title case-title--recover">Collection instructions</h1>
+  <p class="workflow-lead">Your ownership check passed for "{{ found.title }}". Use the details below to collect your item.</p>
+
+  <div class="alert alert--success" role="status" aria-live="polite">
+    {{ notification.message }}
+  </div>
+
+  <div class="notice-box">
+    <h2>Pickup details</h2>
+    <p class="notice-row"><strong>Recipient:</strong> {{ notification.recipient_name }}</p>
+    <p class="notice-row"><strong>Collection location:</strong> {{ notification.collection_location }}</p>
+    <p class="notice-row"><strong>Instructions:</strong> {{ notification.collection_instructions }}</p>
+  </div>
+
+  <div class="form-actions">
+    <a href="{{ url_for('view_matches', lost_id=lost.id) }}" class="pill-btn hero-cta hero-cta--secondary">Back to matches</a>
+    <a href="{{ url_for('index') }}" class="pill-btn hero-cta hero-cta--primary">Done</a>
+  </div>
+</section>
+{% endblock %}
+

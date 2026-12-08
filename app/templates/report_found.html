@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Report a Found Item — Lost &amp; Found Detective{% endblock %}
+
+{% block content %}
+<section class="workflow-card" aria-labelledby="found-form-heading">
+  <span class="step-pill step-pill--verify">Report Found</span>
+  <h1 id="found-form-heading" class="workflow-title">Report a found item</h1>
+  <p class="workflow-lead">Upload a photo and include a private detail that only the real owner would know. Private details and pickup instructions stay hidden until verification passes.</p>
+
+  {% if errors %}
+    <div class="alert alert--error" role="alert" aria-live="polite">
+      Please correct the highlighted fields below and submit again.
+    </div>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('report_found') }}" enctype="multipart/form-data" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-grid">
+      <div class="form-field form-field--full">
+        <label class="form-label" for="title">Item title *</label>
+        <input class="form-input" id="title" name="title" type="text" maxlength="120" required
+               value="{{ form_data.get('title', '') }}">
+        {% if errors.get('title') %}<span class="field-error">{{ errors['title'] }}</span>{% endif %}
+      </div>
+
+      <div class="form-field form-field--full">
+        <label class="form-label" for="description">Public description *</label>
+        <textarea class="form-textarea" id="description" name="description" maxlength="1500" required
+                  aria-describedby="found-desc-hint">{{ form_data.get('description', '') }}</textarea>
+        <span class="form-hint" id="found-desc-hint">Describe general appearance without revealing your private verification detail.</span>
+        {% if errors.get('description') %}<span class="field-error">{{ errors['description'] }}</span>{% endif %}
+      </div>
+
+      <div class="form-field form-field--full">
+        <label class="form-label" for="photo">Found-item photo (JPG or PNG, max 2 MB) *</label>
+        <input class="form-input" id="photo" name="photo" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required
+               aria-describedby="photo-hint {% if errors.get('photo') %}photo-err{% endif %}">
+        <span class="form-hint" id="photo-hint">The Vision Agent analyses this photo once to extract item attributes.</span>
+        {% if errors.get('photo') %}<span class="field-error" id="photo-err">{{ errors['photo'] }}</span>{% endif %}
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="item_type">Item type (optional fallback)</label>
+        <input class="form-input" id="item_type" name="item_type" type="text" maxlength="60"
+               value="{{ form_data.get('item_type', '') }}" placeholder="e.g., wallet">
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="colour">Colour (optional fallback)</label>
+        <input class="form-input" id="colour" name="colour" type="text" maxlength="40"
+               value="{{ form_data.get('colour', '') }}" placeholder="e.g., black">
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="brand">Brand (optional)</label>
+        <input class="form-input" id="brand" name="brand" type="text" maxlength="60"
+               value="{{ form_data.get('brand', '') }}">
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="distinctive_features">Public distinctive features (optional)</label>
+        <input class="form-input" id="distinctive_features" name="distinctive_features" type="text" maxlength="500"
+               value="{{ form_data.get('distinctive_features', '') }}">
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="location_text">Location found *</label>
+        <input class="form-input" id="location_text" name="location_text" type="text" maxlength="200" required
+               value="{{ form_data.get('location_text', '') }}">
+        {% if errors.get('location_text') %}<span class="field-error">{{ errors['location_text'] }}</span>{% endif %}
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="found_at">Date &amp; time found (optional)</label>
+        <input class="form-input" id="found_at" name="found_at" type="datetime-local"
+               value="{{ form_data.get('found_at', '') }}">
+        {% if errors.get('found_at') %}<span class="field-error">{{ errors['found_at'] }}</span>{% endif %}
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="latitude">Latitude (optional)</label>
+        <input class="form-input" id="latitude" name="latitude" type="text"
+               value="{{ form_data.get('latitude', '') }}">
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="longitude">Longitude (optional)</label>
+        <input class="form-input" id="longitude" name="longitude" type="text"
+               value="{{ form_data.get('longitude', '') }}">
+        {% if errors.get('coordinates') %}<span class="field-error">{{ errors['coordinates'] }}</span>{% endif %}
+      </div>
+
+      <div class="form-field form-field--full">
+        <label class="form-label" for="private_detail">Finder-only private verification detail *</label>
+        <input class="form-input" id="private_detail" name="private_detail" type="text" maxlength="500" required
+               value="{{ form_data.get('private_detail', '') }}"
+               aria-describedby="private-hint {% if errors.get('private_detail') %}private-err{% endif %}">
+        <span class="form-hint" id="private-hint">Kept secret on the server. Used only to check a claimant's ownership answer (e.g., name on a card inside, lock-screen photo, or serial code).</span>
+        {% if errors.get('private_detail') %}<span class="field-error" id="private-err">{{ errors['private_detail'] }}</span>{% endif %}
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="collection_location">Collection location *</label>
+        <input class="form-input" id="collection_location" name="collection_location" type="text" maxlength="200" required
+               value="{{ form_data.get('collection_location', '') }}" placeholder="e.g., Security Desk, Gate 2">
+        {% if errors.get('collection_location') %}<span class="field-error">{{ errors['collection_location'] }}</span>{% endif %}
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="finder_name">Your name (optional)</label>
+        <input class="form-input" id="finder_name" name="finder_name" type="text" maxlength="80"
+               value="{{ form_data.get('finder_name', '') }}">
+      </div>
+
+      <div class="form-field form-field--full">
+        <label class="form-label" for="collection_instructions">Collection instructions *</label>
+        <textarea class="form-textarea" id="collection_instructions" name="collection_instructions" maxlength="500" required>{{ form_data.get('collection_instructions', '') }}</textarea>
+        {% if errors.get('collection_instructions') %}<span class="field-error">{{ errors['collection_instructions'] }}</span>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="pill-btn hero-cta hero-cta--primary">Submit found item</button>
+      <a href="{{ url_for('index') }}" class="pill-btn hero-cta hero-cta--secondary">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}
+

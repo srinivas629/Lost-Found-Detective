@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Candidate Matches — Lost &amp; Found Detective{% endblock %}
+
+{% block content %}
+<section class="workflow-card" aria-labelledby="matches-heading">
+  <span class="step-pill step-pill--match">Match</span>
+  <h1 id="matches-heading" class="workflow-title">Candidate matches for "{{ lost.title }}"</h1>
+  <p class="workflow-lead">Scores are deterministic similarity estimates across item type, colour, description, time, and location—not proof of ownership.</p>
+
+  {% if not candidates %}
+    <div class="alert alert--info" role="status" aria-live="polite">
+      No found-item reports are available to match yet. Check back after more found items are submitted.
+    </div>
+  {% else %}
+    <div class="matches-list">
+      {% for item in candidates %}
+        {% set m = item.match %}
+        {% set f = item.found %}
+        <article class="match-card {% if not f.image_filename %}match-card--no-img{% endif %}">
+          {% if f.image_filename %}
+            <img class="match-thumb" src="{{ url_for('found_image', found_id=f.id) }}" alt="Photo of {{ f.title }}">
+          {% endif %}
+          <div>
+            <div class="match-header">
+              <h2 class="match-title">{{ f.title }}</h2>
+              <span class="chip chip--score">{{ "%.1f"|format(m.score) }}% similarity</span>
+            </div>
+            <p class="match-meta">{{ f.description }}</p>
+            <p class="match-meta">{{ m.reason }}</p>
+            <div class="attr-list">
+              {% if f.item_type %}<span class="attr-chip">Type: {{ f.item_type }}</span>{% endif %}
+              {% if f.colour %}<span class="attr-chip">Colour: {{ f.colour }}</span>{% endif %}
+              {% if f.location_text %}<span class="attr-chip">Location: {{ f.location_text }}</span>{% endif %}
+            </div>
+            <div class="form-actions">
+              {% if m.status == 'verified' %}
+                <a href="{{ url_for('view_result', match_id=m.id) }}" class="pill-btn hero-cta hero-cta--primary">View collection details</a>
+              {% else %}
+                <a href="{{ url_for('verify_match', match_id=m.id) }}" class="pill-btn hero-cta hero-cta--primary">Verify ownership</a>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="form-actions">
+    <a href="{{ url_for('report_lost') }}" class="pill-btn hero-cta hero-cta--secondary">Submit another lost report</a>
+    <a href="{{ url_for('index') }}" class="pill-btn hero-cta hero-cta--secondary">Back to home</a>
+  </div>
+</section>
+{% endblock %}
+

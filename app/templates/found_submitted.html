@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Found Item Recorded — Lost &amp; Found Detective{% endblock %}
+
+{% block content %}
+<section class="workflow-card" aria-labelledby="found-done-heading">
+  <span class="step-pill step-pill--analyze">Recorded</span>
+  <h1 id="found-done-heading" class="workflow-title">Found item recorded</h1>
+  <p class="workflow-lead">Your found-item report is saved. Private verification details and collection instructions remain hidden from public listings.</p>
+
+  {% if vision.status == 'ok' %}
+    <div class="alert alert--success" role="status" aria-live="polite">
+      Vision Agent extracted attributes{% if vision.cached %} (reused cached analysis){% endif %}.
+    </div>
+  {% else %}
+    <div class="alert alert--warning" role="status" aria-live="polite">
+      AI photo analysis is currently unavailable ({{ vision.reason }}). Your report and any manual attributes were preserved.
+    </div>
+  {% endif %}
+
+  <div class="notice-box">
+    <h2>{{ found.title }}</h2>
+    <p class="match-meta">{{ found.description }}</p>
+    <div class="attr-list">
+      {% if found.item_type %}<span class="attr-chip"><strong>Type:</strong> {{ found.item_type }}</span>{% endif %}
+      {% if found.colour %}<span class="attr-chip"><strong>Colour:</strong> {{ found.colour }}</span>{% endif %}
+      {% if found.brand %}<span class="attr-chip"><strong>Brand:</strong> {{ found.brand }}</span>{% endif %}
+      {% if found.distinctive_features %}<span class="attr-chip"><strong>Features:</strong> {{ found.distinctive_features }}</span>{% endif %}
+      {% if found.location_text %}<span class="attr-chip"><strong>Location:</strong> {{ found.location_text }}</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <a href="{{ url_for('report_found') }}" class="pill-btn hero-cta hero-cta--primary">Report another found item</a>
+    <a href="{{ url_for('report_lost') }}" class="pill-btn hero-cta hero-cta--secondary">Report a lost item</a>
+    <a href="{{ url_for('index') }}" class="pill-btn hero-cta hero-cta--secondary">Back to home</a>
+  </div>
+</section>
+{% endblock %}
+
