@@ -36,5 +36,5 @@ jobs:
         run: pip-audit -r requirements.txt
 
       - name: Pytest with coverage (>= 90%)
-        run: pytest --cov=app --cov-fail-under=90 -v
+        run: python -m pytest --cov=app --cov-fail-under=90 -v
 
