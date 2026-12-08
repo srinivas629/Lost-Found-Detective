@@ -333,7 +333,7 @@ def rank_matches_for_lost_report(
         raise ValueError(f"Lost report {lost_report_id} not found.")
 
     seen_found_ids: set[int] = set()
-    persisted: list[MatchRecord] = []
+    batch_items: list[tuple[int, int, float, str]] = []
 
     for found in storage.list_found_reports():
         if found.id is None or found.id in seen_found_ids:
@@ -344,14 +344,9 @@ def rank_matches_for_lost_report(
         if evaluation.score < min_score:
             continue
 
-        record = storage.create_or_update_match(
-            lost_report_id=lost_report_id,
-            found_report_id=found.id,
-            score=evaluation.score,
-            reason=evaluation.reason,
-        )
-        persisted.append(record)
+        batch_items.append((lost_report_id, found.id, evaluation.score, evaluation.reason))
 
+    persisted = storage.upsert_matches_batch(batch_items)
     persisted.sort(key=lambda m: (-m.score, m.found_report_id))
     return persisted
 

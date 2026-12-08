@@ -136,20 +136,38 @@ class FirestoreStorage(StorageBackend):
         items.sort(key=lambda r: r.id or 0, reverse=True)
         return items
 
+    def _query_where(self, collection_name: str, *filters: tuple[str, str, object]) -> list[dict]:
+        col = self._db().collection(collection_name)
+        if hasattr(col, "where"):
+            query = col
+            for field, op, value in filters:
+                query = query.where(field, op, value)
+            return [d.to_dict() or {} for d in query.stream()]
+        docs = [d.to_dict() or {} for d in col.stream()]
+        return [
+            d for d in docs
+            if all(d.get(field) == value for field, _op, value in filters)
+        ]
+
     def get_found_report_by_image_hash(self, image_hash: str) -> FoundReport | None:
         if not image_hash:
             return None
-        matches = [r for r in self.list_found_reports() if r.image_hash == image_hash]
-        return matches[0] if matches else None
+        docs = self._query_where("found_reports", ("image_hash", "==", image_hash))
+        if not docs:
+            return None
+        items = [_dict_to_found(d) for d in docs]
+        items.sort(key=lambda r: r.id or 0, reverse=True)
+        return items[0]
 
     def get_cached_vision_by_hash(self, image_hash: str) -> FoundReport | None:
         if not image_hash:
             return None
-        matches = [
-            r for r in self.list_found_reports()
-            if r.image_hash == image_hash and r.vision_analysis_json
-        ]
-        return matches[0] if matches else None
+        docs = self._query_where("found_reports", ("image_hash", "==", image_hash))
+        items = [_dict_to_found(d) for d in docs if d.get("vision_analysis_json")]
+        if not items:
+            return None
+        items.sort(key=lambda r: r.id or 0, reverse=True)
+        return items[0]
 
     def update_found_vision_analysis(
         self,
@@ -216,11 +234,12 @@ class FirestoreStorage(StorageBackend):
         return _dict_to_match(data)
 
     def _find_match_by_pair(self, lost_report_id: int, found_report_id: int) -> MatchRecord | None:
-        for doc in self._db().collection("matches").stream():
-            d = doc.to_dict() or {}
-            if d.get("lost_report_id") == lost_report_id and d.get("found_report_id") == found_report_id:
-                return _dict_to_match(d)
-        return None
+        docs = self._query_where(
+            "matches",
+            ("lost_report_id", "==", lost_report_id),
+            ("found_report_id", "==", found_report_id),
+        )
+        return _dict_to_match(docs[0]) if docs else None
 
     def get_match(self, match_id: int) -> MatchRecord | None:
         snap = self._db().collection("matches").document(str(match_id)).get()
@@ -229,11 +248,8 @@ class FirestoreStorage(StorageBackend):
         return _dict_to_match(snap.to_dict() or {})
 
     def list_matches_for_lost_report(self, lost_report_id: int) -> list[MatchRecord]:
-        items = []
-        for doc in self._db().collection("matches").stream():
-            d = doc.to_dict() or {}
-            if d.get("lost_report_id") == lost_report_id:
-                items.append(_dict_to_match(d))
+        docs = self._query_where("matches", ("lost_report_id", "==", lost_report_id))
+        items = [_dict_to_match(d) for d in docs]
         items.sort(key=lambda m: (-m.score, m.id or 0))
         return items
 

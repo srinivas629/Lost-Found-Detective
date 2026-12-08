@@ -27,12 +27,27 @@ class _FakeDocRef:
         self._store[self._doc_id] = dict(data)
 
 
+class _FakeQuery:
+    def __init__(self, docs: list[dict]):
+        self._docs = docs
+
+    def where(self, field: str, op: str, value: object):
+        assert op == "=="
+        return _FakeQuery([d for d in self._docs if d.get(field) == value])
+
+    def stream(self):
+        return [_FakeSnapshot(v) for v in self._docs]
+
+
 class _FakeCollection:
     def __init__(self, store: dict[str, dict]):
         self._store = store
 
     def document(self, doc_id: str):
         return _FakeDocRef(self._store, doc_id)
+
+    def where(self, field: str, op: str, value: object):
+        return _FakeQuery(list(self._store.values())).where(field, op, value)
 
     def stream(self):
         return [_FakeSnapshot(v) for v in self._store.values()]

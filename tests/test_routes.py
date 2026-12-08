@@ -217,3 +217,28 @@ def test_full_route_workflow_with_notification_gating_and_verification(tmp_path)
     assert "Show photo ID at desk" in result_html
     assert "SBI debit card" not in result_html
 
+
+def test_xss_and_sqli_payloads_are_safely_escaped_and_csp_is_present(tmp_path):
+    app = _build_app(tmp_path)
+    client = app.test_client()
+
+    lost_resp = client.get("/report/lost")
+    assert "script-src 'self'" in lost_resp.headers.get("Content-Security-Policy", "")
+    token = _extract_csrf(lost_resp.get_data(as_text=True))
+
+    xss_title = "<script>alert('xss')</script> ' OR 1=1 --"
+    resp = client.post(
+        "/report/lost",
+        data={
+            "csrf_token": token,
+            "title": xss_title,
+            "description": "<img src=x onerror=alert(1)>",
+            "location_text": "Library'; DROP TABLE lost_reports; --",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "<script>alert('xss')</script>" not in html
+    assert "&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;" in html
+

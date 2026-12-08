@@ -294,6 +294,33 @@ class SQLiteStorage(StorageBackend):
             ).fetchone()
         return _row_to_match(row)
 
+    def upsert_matches_batch(
+        self,
+        items: list[tuple[int, int, float, str]],
+    ) -> list[MatchRecord]:
+        if not items:
+            return []
+        now = _utc_now()
+        results: list[MatchRecord] = []
+        with self._transaction() as conn:
+            for lost_report_id, found_report_id, score, reason in items:
+                conn.execute(
+                    """
+                    INSERT INTO matches (lost_report_id, found_report_id, score, reason, status, created_at)
+                    VALUES (?, ?, ?, ?, 'pending', ?)
+                    ON CONFLICT(lost_report_id, found_report_id) DO UPDATE SET
+                        score = excluded.score,
+                        reason = excluded.reason
+                    """,
+                    (lost_report_id, found_report_id, score, reason, now),
+                )
+                row = conn.execute(
+                    "SELECT * FROM matches WHERE lost_report_id = ? AND found_report_id = ?",
+                    (lost_report_id, found_report_id),
+                ).fetchone()
+                results.append(_row_to_match(row))
+        return results
+
     def get_match(self, match_id: int) -> MatchRecord | None:
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM matches WHERE id = ?", (match_id,)).fetchone()

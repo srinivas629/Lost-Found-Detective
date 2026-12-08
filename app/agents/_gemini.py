@@ -34,3 +34,4 @@ def strip_code_fences(raw_text: str) -> str:
             lines = lines[:-1]
         text = "\n".join(lines).strip()
     return text
+

@@ -71,6 +71,16 @@ class StorageBackend(ABC):
     ) -> MatchRecord:
         """Insert or update a match record for a lost/found pair."""
 
+    def upsert_matches_batch(
+        self,
+        items: list[tuple[int, int, float, str]],
+    ) -> list[MatchRecord]:
+        """Insert or update multiple match records (batch overrideable)."""
+        return [
+            self.create_or_update_match(lost_id, found_id, score, reason)
+            for lost_id, found_id, score, reason in items
+        ]
+
     @abstractmethod
     def get_match(self, match_id: int) -> MatchRecord | None:
         """Fetch a match record by ID."""
