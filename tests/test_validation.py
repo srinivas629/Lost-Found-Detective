@@ -1,9 +1,8 @@
 from io import BytesIO
-import os
 
+import pytest
 from flask import render_template_string
 from PIL import Image
-import pytest
 from werkzeug.datastructures import FileStorage
 
 from app import create_app

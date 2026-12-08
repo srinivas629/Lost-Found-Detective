@@ -5,11 +5,16 @@
 <section class="workflow-card" aria-labelledby="found-form-heading">
   <span class="step-pill step-pill--verify">Report Found</span>
   <h1 id="found-form-heading" class="workflow-title">Report a found item</h1>
-  <p class="workflow-lead">Upload a photo and include a private detail that only the real owner would know. Private details and pickup instructions stay hidden until verification passes.</p>
+  <p class="workflow-lead">Upload a photo and include a private detail that only the real owner would know. Fields marked with * are required.</p>
 
   {% if errors %}
-    <div class="alert alert--error" role="alert" aria-live="polite">
-      Please correct the highlighted fields below and submit again.
+    <div id="error-summary" class="alert alert--error" role="alert" aria-live="polite" tabindex="-1">
+      <strong>Please fix the following {{ errors|length }} error(s):</strong>
+      <ul>
+        {% for field, msg in errors.items() %}
+          <li><a href="#{{ 'latitude' if field == 'coordinates' else field }}">{{ msg }}</a></li>
+        {% endfor %}
+      </ul>
     </div>
   {% endif %}
 
@@ -19,104 +24,124 @@
     <div class="form-grid">
       <div class="form-field form-field--full">
         <label class="form-label" for="title">Item title *</label>
-        <input class="form-input" id="title" name="title" type="text" maxlength="120" required
-               value="{{ form_data.get('title', '') }}">
-        {% if errors.get('title') %}<span class="field-error">{{ errors['title'] }}</span>{% endif %}
+        <input class="form-input" id="title" name="title" type="text" maxlength="120" required aria-required="true"
+               value="{{ form_data.get('title', '') }}"
+               {% if errors.get('title') %}aria-invalid="true" aria-describedby="title-err"{% endif %}>
+        {% if errors.get('title') %}<span class="field-error" id="title-err">{{ errors['title'] }}</span>{% endif %}
       </div>
 
       <div class="form-field form-field--full">
         <label class="form-label" for="description">Public description *</label>
-        <textarea class="form-textarea" id="description" name="description" maxlength="1500" required
-                  aria-describedby="found-desc-hint">{{ form_data.get('description', '') }}</textarea>
+        <textarea class="form-textarea" id="description" name="description" maxlength="1500" required aria-required="true"
+                  {% if errors.get('description') %}aria-invalid="true"{% endif %}
+                  aria-describedby="found-desc-hint{% if errors.get('description') %} description-err{% endif %}">{{ form_data.get('description', '') }}</textarea>
         <span class="form-hint" id="found-desc-hint">Describe general appearance without revealing your private verification detail.</span>
-        {% if errors.get('description') %}<span class="field-error">{{ errors['description'] }}</span>{% endif %}
+        {% if errors.get('description') %}<span class="field-error" id="description-err">{{ errors['description'] }}</span>{% endif %}
       </div>
 
       <div class="form-field form-field--full">
         <label class="form-label" for="photo">Found-item photo (JPG or PNG, max 2 MB) *</label>
-        <input class="form-input" id="photo" name="photo" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required
-               aria-describedby="photo-hint {% if errors.get('photo') %}photo-err{% endif %}">
-        <span class="form-hint" id="photo-hint">The Vision Agent analyses this photo once to extract item attributes.</span>
+        <input class="form-input" id="photo" name="photo" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required aria-required="true"
+               {% if errors.get('photo') %}aria-invalid="true"{% endif %}
+               aria-describedby="photo-hint{% if errors.get('photo') %} photo-err{% endif %}">
+        <span class="form-hint" id="photo-hint">EXIF/GPS metadata is stripped on upload. Vision Agent extracts attributes without overwriting your entries.</span>
         {% if errors.get('photo') %}<span class="field-error" id="photo-err">{{ errors['photo'] }}</span>{% endif %}
       </div>
 
       <div class="form-field">
         <label class="form-label" for="item_type">Item type (optional fallback)</label>
         <input class="form-input" id="item_type" name="item_type" type="text" maxlength="60"
-               value="{{ form_data.get('item_type', '') }}" placeholder="e.g., wallet">
+               value="{{ form_data.get('item_type', '') }}" placeholder="e.g., wallet"
+               {% if errors.get('item_type') %}aria-invalid="true" aria-describedby="item_type-err"{% endif %}>
+        {% if errors.get('item_type') %}<span class="field-error" id="item_type-err">{{ errors['item_type'] }}</span>{% endif %}
       </div>
 
       <div class="form-field">
         <label class="form-label" for="colour">Colour (optional fallback)</label>
         <input class="form-input" id="colour" name="colour" type="text" maxlength="40"
-               value="{{ form_data.get('colour', '') }}" placeholder="e.g., black">
+               value="{{ form_data.get('colour', '') }}" placeholder="e.g., black"
+               {% if errors.get('colour') %}aria-invalid="true" aria-describedby="colour-err"{% endif %}>
+        {% if errors.get('colour') %}<span class="field-error" id="colour-err">{{ errors['colour'] }}</span>{% endif %}
       </div>
 
       <div class="form-field">
         <label class="form-label" for="brand">Brand (optional)</label>
         <input class="form-input" id="brand" name="brand" type="text" maxlength="60"
-               value="{{ form_data.get('brand', '') }}">
+               value="{{ form_data.get('brand', '') }}"
+               {% if errors.get('brand') %}aria-invalid="true" aria-describedby="brand-err"{% endif %}>
+        {% if errors.get('brand') %}<span class="field-error" id="brand-err">{{ errors['brand'] }}</span>{% endif %}
       </div>
 
       <div class="form-field">
         <label class="form-label" for="distinctive_features">Public distinctive features (optional)</label>
         <input class="form-input" id="distinctive_features" name="distinctive_features" type="text" maxlength="500"
-               value="{{ form_data.get('distinctive_features', '') }}">
+               value="{{ form_data.get('distinctive_features', '') }}"
+               {% if errors.get('distinctive_features') %}aria-invalid="true" aria-describedby="distinctive_features-err"{% endif %}>
+        {% if errors.get('distinctive_features') %}<span class="field-error" id="distinctive_features-err">{{ errors['distinctive_features'] }}</span>{% endif %}
       </div>
 
       <div class="form-field">
         <label class="form-label" for="location_text">Location found *</label>
-        <input class="form-input" id="location_text" name="location_text" type="text" maxlength="200" required
-               value="{{ form_data.get('location_text', '') }}">
-        {% if errors.get('location_text') %}<span class="field-error">{{ errors['location_text'] }}</span>{% endif %}
+        <input class="form-input" id="location_text" name="location_text" type="text" maxlength="200" required aria-required="true"
+               value="{{ form_data.get('location_text', '') }}"
+               {% if errors.get('location_text') %}aria-invalid="true" aria-describedby="location_text-err"{% endif %}>
+        {% if errors.get('location_text') %}<span class="field-error" id="location_text-err">{{ errors['location_text'] }}</span>{% endif %}
       </div>
 
       <div class="form-field">
         <label class="form-label" for="found_at">Date &amp; time found (optional)</label>
         <input class="form-input" id="found_at" name="found_at" type="datetime-local"
-               value="{{ form_data.get('found_at', '') }}">
-        {% if errors.get('found_at') %}<span class="field-error">{{ errors['found_at'] }}</span>{% endif %}
+               value="{{ form_data.get('found_at', '') }}"
+               {% if errors.get('found_at') %}aria-invalid="true" aria-describedby="found_at-err"{% endif %}>
+        {% if errors.get('found_at') %}<span class="field-error" id="found_at-err">{{ errors['found_at'] }}</span>{% endif %}
       </div>
 
       <div class="form-field">
         <label class="form-label" for="latitude">Latitude (optional)</label>
-        <input class="form-input" id="latitude" name="latitude" type="text"
-               value="{{ form_data.get('latitude', '') }}">
+        <input class="form-input" id="latitude" name="latitude" type="text" inputmode="decimal"
+               value="{{ form_data.get('latitude', '') }}"
+               {% if errors.get('coordinates') %}aria-invalid="true" aria-describedby="coordinates-err"{% endif %}>
       </div>
 
       <div class="form-field">
         <label class="form-label" for="longitude">Longitude (optional)</label>
-        <input class="form-input" id="longitude" name="longitude" type="text"
-               value="{{ form_data.get('longitude', '') }}">
-        {% if errors.get('coordinates') %}<span class="field-error">{{ errors['coordinates'] }}</span>{% endif %}
+        <input class="form-input" id="longitude" name="longitude" type="text" inputmode="decimal"
+               value="{{ form_data.get('longitude', '') }}"
+               {% if errors.get('coordinates') %}aria-invalid="true" aria-describedby="coordinates-err"{% endif %}>
+        {% if errors.get('coordinates') %}<span class="field-error" id="coordinates-err">{{ errors['coordinates'] }}</span>{% endif %}
       </div>
 
       <div class="form-field form-field--full">
         <label class="form-label" for="private_detail">Finder-only private verification detail *</label>
-        <input class="form-input" id="private_detail" name="private_detail" type="text" maxlength="500" required
+        <input class="form-input" id="private_detail" name="private_detail" type="text" maxlength="500" required aria-required="true"
                value="{{ form_data.get('private_detail', '') }}"
-               aria-describedby="private-hint {% if errors.get('private_detail') %}private-err{% endif %}">
-        <span class="form-hint" id="private-hint">Kept secret on the server. Used only to check a claimant's ownership answer (e.g., name on a card inside, lock-screen photo, or serial code).</span>
-        {% if errors.get('private_detail') %}<span class="field-error" id="private-err">{{ errors['private_detail'] }}</span>{% endif %}
+               {% if errors.get('private_detail') %}aria-invalid="true"{% endif %}
+               aria-describedby="private-hint{% if errors.get('private_detail') %} private_detail-err{% endif %}">
+        <span class="form-hint" id="private-hint">Kept secret on the server. Used only to check a claimant's ownership answer.</span>
+        {% if errors.get('private_detail') %}<span class="field-error" id="private_detail-err">{{ errors['private_detail'] }}</span>{% endif %}
       </div>
 
       <div class="form-field">
         <label class="form-label" for="collection_location">Collection location *</label>
-        <input class="form-input" id="collection_location" name="collection_location" type="text" maxlength="200" required
-               value="{{ form_data.get('collection_location', '') }}" placeholder="e.g., Security Desk, Gate 2">
-        {% if errors.get('collection_location') %}<span class="field-error">{{ errors['collection_location'] }}</span>{% endif %}
+        <input class="form-input" id="collection_location" name="collection_location" type="text" maxlength="200" required aria-required="true"
+               value="{{ form_data.get('collection_location', '') }}" placeholder="e.g., Security Desk, Gate 2"
+               {% if errors.get('collection_location') %}aria-invalid="true" aria-describedby="collection_location-err"{% endif %}>
+        {% if errors.get('collection_location') %}<span class="field-error" id="collection_location-err">{{ errors['collection_location'] }}</span>{% endif %}
       </div>
 
       <div class="form-field">
         <label class="form-label" for="finder_name">Your name (optional)</label>
-        <input class="form-input" id="finder_name" name="finder_name" type="text" maxlength="80"
-               value="{{ form_data.get('finder_name', '') }}">
+        <input class="form-input" id="finder_name" name="finder_name" type="text" maxlength="80" autocomplete="name"
+               value="{{ form_data.get('finder_name', '') }}"
+               {% if errors.get('finder_name') %}aria-invalid="true" aria-describedby="finder_name-err"{% endif %}>
+        {% if errors.get('finder_name') %}<span class="field-error" id="finder_name-err">{{ errors['finder_name'] }}</span>{% endif %}
       </div>
 
       <div class="form-field form-field--full">
         <label class="form-label" for="collection_instructions">Collection instructions *</label>
-        <textarea class="form-textarea" id="collection_instructions" name="collection_instructions" maxlength="500" required>{{ form_data.get('collection_instructions', '') }}</textarea>
-        {% if errors.get('collection_instructions') %}<span class="field-error">{{ errors['collection_instructions'] }}</span>{% endif %}
+        <textarea class="form-textarea" id="collection_instructions" name="collection_instructions" maxlength="500" required aria-required="true"
+                  {% if errors.get('collection_instructions') %}aria-invalid="true" aria-describedby="collection_instructions-err"{% endif %}>{{ form_data.get('collection_instructions', '') }}</textarea>
+        {% if errors.get('collection_instructions') %}<span class="field-error" id="collection_instructions-err">{{ errors['collection_instructions'] }}</span>{% endif %}
       </div>
     </div>
 
@@ -127,4 +152,3 @@
   </form>
 </section>
 {% endblock %}
-

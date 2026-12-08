@@ -10,7 +10,7 @@ from app.models import (
 
 
 class StorageBackend(ABC):
-    """Abstract storage contract implemented by SQLite and future Firestore adapters."""
+    """Abstract storage contract implemented by SQLite and Firestore adapters."""
 
     @abstractmethod
     def init_db(self) -> None:
@@ -58,8 +58,9 @@ class StorageBackend(ABC):
         colour: str = "",
         brand: str = "",
         distinctive_features: str = "",
+        vision_status: str = "ok",
     ) -> FoundReport | None:
-        """Persist cached Gemini vision analysis JSON and extracted attributes."""
+        """Merge AI vision analysis without overwriting user-entered attributes."""
 
     @abstractmethod
     def create_or_update_match(
@@ -103,13 +104,17 @@ class StorageBackend(ABC):
         """Fetch a verification session by match ID."""
 
     @abstractmethod
+    def get_verification_by_claim_token(self, claim_token: str) -> VerificationSession | None:
+        """Fetch a verification session by its secret claim token."""
+
+    @abstractmethod
     def record_verification_attempt(
         self,
         match_id: int,
         answer: str,
         passed: bool,
     ) -> VerificationSession:
-        """Record a verification attempt and update session & match status transactionally."""
+        """Record a verification attempt and update session, match, and found item state."""
 
     @abstractmethod
     def create_notification(
@@ -125,4 +130,3 @@ class StorageBackend(ABC):
     @abstractmethod
     def get_notification_by_match(self, match_id: int) -> NotificationRecord | None:
         """Fetch the collection notification for a match, if any."""
-

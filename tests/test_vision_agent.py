@@ -1,9 +1,9 @@
-from io import BytesIO
 import json
+from io import BytesIO
 from types import SimpleNamespace
 
-from PIL import Image
 import pytest
+from PIL import Image
 
 from app.agents.vision_agent import analyze_found_item_image
 from app.models import FoundReport
@@ -66,7 +66,8 @@ def test_vision_agent_success_and_cached_reuse(storage: SQLiteStorage, tmp_path)
             }
         )
     )
-    factory = lambda _key: _FakeClient(fake_models)
+    def factory(_key):
+        return _FakeClient(fake_models)
 
     res1 = analyze_found_item_image(
         storage,
@@ -148,7 +149,8 @@ def test_vision_agent_malformed_json_and_overlong_field(storage: SQLiteStorage, 
         FoundReport(id=None, title="Found bag", description="Red bag", image_filename="sample.jpg")
     )
 
-    bad_json_factory = lambda _key: _FakeClient(_FakeModels("not json at all"))
+    def bad_json_factory(_key):
+        return _FakeClient(_FakeModels("not json at all"))
     res_bad = analyze_found_item_image(
         storage, found.id, img_path, api_key="test-key", client_factory=bad_json_factory
     )
@@ -164,7 +166,8 @@ def test_vision_agent_malformed_json_and_overlong_field(storage: SQLiteStorage, 
             "distinctive_features": "zipper",
         }
     )
-    overlong_factory = lambda _key: _FakeClient(_FakeModels(overlong_payload))
+    def overlong_factory(_key):
+        return _FakeClient(_FakeModels(overlong_payload))
     res_long = analyze_found_item_image(
         storage, found.id, img_path, api_key="test-key", client_factory=overlong_factory
     )
@@ -185,7 +188,8 @@ def test_vision_agent_api_failure_preserves_report(storage: SQLiteStorage, tmp_p
         )
     )
 
-    err_factory = lambda _key: _FakeClient(_FakeModels(exc=RuntimeError("Quota exceeded")))
+    def err_factory(_key):
+        return _FakeClient(_FakeModels(exc=RuntimeError("Quota exceeded")))
     res = analyze_found_item_image(
         storage, found.id, img_path, api_key="test-key", client_factory=err_factory
     )

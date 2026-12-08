@@ -14,11 +14,11 @@ score 0.0 rather than receiving default points. Similarity scores represent
 matching evidence, not proof of ownership.
 """
 
-from dataclasses import dataclass
-from datetime import datetime, timezone
-from difflib import SequenceMatcher
 import math
 import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from difflib import SequenceMatcher
 
 from app.models import FoundReport, LostReport, MatchRecord
 from app.storage.base import StorageBackend
@@ -246,8 +246,8 @@ def _parse_iso_utc(raw: str) -> datetime | None:
     except ValueError:
         return None
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
 
 
 def score_time(lost_at: str, found_at: str, *, window_hours: float = TIME_WINDOW_HOURS) -> float:
@@ -337,6 +337,8 @@ def rank_matches_for_lost_report(
 
     for found in storage.list_found_reports():
         if found.id is None or found.id in seen_found_ids:
+            continue
+        if found.claimed or found.claim_locked:
             continue
         seen_found_ids.add(found.id)
 

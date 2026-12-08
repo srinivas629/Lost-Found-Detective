@@ -3,13 +3,19 @@
 
 {% block content %}
 <section class="workflow-card" aria-labelledby="matches-heading">
-  <span class="step-pill step-pill--match">Match</span>
+  <span class="step-pill step-pill--match">Case {{ lost.ref_code }}</span>
   <h1 id="matches-heading" class="workflow-title">Candidate matches for "{{ lost.title }}"</h1>
-  <p class="workflow-lead">Scores are deterministic similarity estimates across item type, colour, description, time, and location—not proof of ownership.</p>
+  <p class="workflow-lead">Save reference code <strong>{{ lost.ref_code }}</strong> to return later. Scores are deterministic similarity estimates—not proof of ownership.</p>
+
+  {% if has_new_match %}
+    <div class="alert alert--info" role="status" aria-live="polite">
+      New possible match available from a recently submitted found item.
+    </div>
+  {% endif %}
 
   {% if not candidates %}
     <div class="alert alert--info" role="status" aria-live="polite">
-      No found-item reports are available to match yet. Check back after more found items are submitted.
+      No unclaimed found-item reports are available to match yet. Check back later using reference <strong>{{ lost.ref_code }}</strong>.
     </div>
   {% else %}
     <div class="matches-list">
@@ -18,7 +24,8 @@
         {% set f = item.found %}
         <article class="match-card {% if not f.image_filename %}match-card--no-img{% endif %}">
           {% if f.image_filename %}
-            <img class="match-thumb" src="{{ url_for('found_image', found_id=f.id) }}" alt="Photo of {{ f.title }}">
+            <img class="match-thumb" src="{{ url_for('found_image', found_id=f.id) }}"
+                 alt="Found item photo: {{ f.title }}{% if f.colour %} ({{ f.colour }}){% endif %}">
           {% endif %}
           <div>
             <div class="match-header">
@@ -28,6 +35,7 @@
             <p class="match-meta">{{ f.description }}</p>
             <p class="match-meta">{{ m.reason }}</p>
             <div class="attr-list">
+              {% if item.is_new %}<span class="attr-chip"><strong>New possible match</strong></span>{% endif %}
               {% if f.item_type %}<span class="attr-chip">Type: {{ f.item_type }}</span>{% endif %}
               {% if f.colour %}<span class="attr-chip">Colour: {{ f.colour }}</span>{% endif %}
               {% if f.location_text %}<span class="attr-chip">Location: {{ f.location_text }}</span>{% endif %}
@@ -51,4 +59,3 @@
   </div>
 </section>
 {% endblock %}
-

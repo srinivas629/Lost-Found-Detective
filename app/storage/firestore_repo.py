@@ -1,5 +1,7 @@
-from datetime import datetime, timezone
-from typing import Callable
+import secrets
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
 
 from app.models import (
     FoundReport,
@@ -8,14 +10,15 @@ from app.models import (
     NotificationRecord,
     VerificationSession,
 )
+from app.storage._mappers import dict_to_found, dict_to_lost, merge_vision_field
 from app.storage.base import StorageBackend
 
 
 def _utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
-def _default_firestore_client_factory(project_id: str, credentials_path: str):
+def _default_firestore_client_factory(project_id: str, credentials_path: str) -> Any:
     from google.cloud import firestore  # lazy import so SQLite works without Firestore installed
 
     if credentials_path:
@@ -31,18 +34,18 @@ class FirestoreStorage(StorageBackend):
         *,
         project_id: str = "",
         credentials_path: str = "",
-        client_factory: Callable[[str, str], object] | None = None,
+        client_factory: Callable[[str, str], Any] | None = None,
     ) -> None:
         self.project_id = project_id
         self.credentials_path = credentials_path
         self._client_factory = client_factory or _default_firestore_client_factory
-        self._client = None
+        self._client: Any = None
 
     def init_db(self) -> None:
         if self._client is None:
             self._client = self._client_factory(self.project_id, self.credentials_path)
 
-    def _db(self):
+    def _db(self) -> Any:
         if self._client is None:
             self.init_db()
         return self._client
@@ -50,13 +53,20 @@ class FirestoreStorage(StorageBackend):
     def _next_id(self, collection_name: str) -> int:
         counter_ref = self._db().collection("_counters").document(collection_name)
         snap = counter_ref.get()
-        current = 0
-        if getattr(snap, "exists", False):
-            data = snap.to_dict() or {}
-            current = int(data.get("last_id", 0))
+        current = int((snap.to_dict() or {}).get("last_id", 0)) if getattr(snap, "exists", False) else 0
         nxt = current + 1
         counter_ref.set({"last_id": nxt})
         return nxt
+
+    def _query_where(self, collection_name: str, *filters: tuple[str, str, object]) -> list[dict[str, Any]]:
+        col = self._db().collection(collection_name)
+        if hasattr(col, "where"):
+            query = col
+            for field, op, value in filters:
+                query = query.where(field, op, value)
+            return [d.to_dict() or {} for d in query.stream()]
+        docs = [d.to_dict() or {} for d in col.stream()]
+        return [d for d in docs if all(d.get(field) == value for field, _op, value in filters)]
 
     def create_lost_report(self, report: LostReport) -> LostReport:
         report_id = self._next_id("lost_reports")
@@ -84,13 +94,10 @@ class FirestoreStorage(StorageBackend):
 
     def get_lost_report(self, report_id: int) -> LostReport | None:
         snap = self._db().collection("lost_reports").document(str(report_id)).get()
-        if not getattr(snap, "exists", False):
-            return None
-        return _dict_to_lost(snap.to_dict() or {})
+        return dict_to_lost(snap.to_dict() or {}) if getattr(snap, "exists", False) else None
 
     def list_lost_reports(self) -> list[LostReport]:
-        docs = self._db().collection("lost_reports").stream()
-        items = [_dict_to_lost(d.to_dict() or {}) for d in docs]
+        items = [dict_to_lost(d.to_dict() or {}) for d in self._db().collection("lost_reports").stream()]
         items.sort(key=lambda r: r.id or 0, reverse=True)
         return items
 
@@ -115,10 +122,19 @@ class FirestoreStorage(StorageBackend):
                 "image_filename": report.image_filename,
                 "image_hash": report.image_hash,
                 "vision_analysis_json": report.vision_analysis_json,
+                "vision_status": report.vision_status,
+                "ai_item_type": report.ai_item_type,
+                "ai_colour": report.ai_colour,
+                "ai_brand": report.ai_brand,
+                "ai_distinctive_features": report.ai_distinctive_features,
                 "private_detail": report.private_detail,
                 "collection_location": report.collection_location,
                 "collection_instructions": report.collection_instructions,
                 "finder_name": report.finder_name,
+                "failed_attempts": report.failed_attempts,
+                "claim_locked": report.claim_locked,
+                "claimed": report.claimed,
+                "claimed_match_id": report.claimed_match_id,
                 "created_at": now,
             }
         )
@@ -126,28 +142,12 @@ class FirestoreStorage(StorageBackend):
 
     def get_found_report(self, report_id: int) -> FoundReport | None:
         snap = self._db().collection("found_reports").document(str(report_id)).get()
-        if not getattr(snap, "exists", False):
-            return None
-        return _dict_to_found(snap.to_dict() or {})
+        return dict_to_found(snap.to_dict() or {}) if getattr(snap, "exists", False) else None
 
     def list_found_reports(self) -> list[FoundReport]:
-        docs = self._db().collection("found_reports").stream()
-        items = [_dict_to_found(d.to_dict() or {}) for d in docs]
+        items = [dict_to_found(d.to_dict() or {}) for d in self._db().collection("found_reports").stream()]
         items.sort(key=lambda r: r.id or 0, reverse=True)
         return items
-
-    def _query_where(self, collection_name: str, *filters: tuple[str, str, object]) -> list[dict]:
-        col = self._db().collection(collection_name)
-        if hasattr(col, "where"):
-            query = col
-            for field, op, value in filters:
-                query = query.where(field, op, value)
-            return [d.to_dict() or {} for d in query.stream()]
-        docs = [d.to_dict() or {} for d in col.stream()]
-        return [
-            d for d in docs
-            if all(d.get(field) == value for field, _op, value in filters)
-        ]
 
     def get_found_report_by_image_hash(self, image_hash: str) -> FoundReport | None:
         if not image_hash:
@@ -155,7 +155,7 @@ class FirestoreStorage(StorageBackend):
         docs = self._query_where("found_reports", ("image_hash", "==", image_hash))
         if not docs:
             return None
-        items = [_dict_to_found(d) for d in docs]
+        items = [dict_to_found(d) for d in docs]
         items.sort(key=lambda r: r.id or 0, reverse=True)
         return items[0]
 
@@ -163,7 +163,7 @@ class FirestoreStorage(StorageBackend):
         if not image_hash:
             return None
         docs = self._query_where("found_reports", ("image_hash", "==", image_hash))
-        items = [_dict_to_found(d) for d in docs if d.get("vision_analysis_json")]
+        items = [dict_to_found(d) for d in docs if d.get("vision_analysis_json")]
         if not items:
             return None
         items.sort(key=lambda r: r.id or 0, reverse=True)
@@ -178,24 +178,31 @@ class FirestoreStorage(StorageBackend):
         colour: str = "",
         brand: str = "",
         distinctive_features: str = "",
+        vision_status: str = "ok",
     ) -> FoundReport | None:
         doc_ref = self._db().collection("found_reports").document(str(report_id))
         snap = doc_ref.get()
         if not getattr(snap, "exists", False):
             return None
         data = snap.to_dict() or {}
-        updates = {"vision_analysis_json": analysis_json}
-        if item_type:
-            updates["item_type"] = item_type
-        if colour:
-            updates["colour"] = colour
-        if brand:
-            updates["brand"] = brand
-        if distinctive_features:
-            updates["distinctive_features"] = distinctive_features
-        data.update(updates)
+        data.update(
+            {
+                "vision_analysis_json": analysis_json,
+                "vision_status": vision_status,
+                "ai_item_type": item_type,
+                "ai_colour": colour,
+                "ai_brand": brand,
+                "ai_distinctive_features": distinctive_features,
+                "item_type": merge_vision_field(str(data.get("item_type", "")), item_type),
+                "colour": merge_vision_field(str(data.get("colour", "")), colour),
+                "brand": merge_vision_field(str(data.get("brand", "")), brand),
+                "distinctive_features": merge_vision_field(
+                    str(data.get("distinctive_features", "")), distinctive_features
+                ),
+            }
+        )
         doc_ref.set(data)
-        return _dict_to_found(data)
+        return dict_to_found(data)
 
     def create_or_update_match(
         self,
@@ -206,7 +213,6 @@ class FirestoreStorage(StorageBackend):
     ) -> MatchRecord:
         existing = self._find_match_by_pair(lost_report_id, found_report_id)
         if existing is not None:
-            doc_ref = self._db().collection("matches").document(str(existing.id))
             data = {
                 "id": existing.id,
                 "lost_report_id": lost_report_id,
@@ -216,11 +222,10 @@ class FirestoreStorage(StorageBackend):
                 "status": existing.status,
                 "created_at": existing.created_at,
             }
-            doc_ref.set(data)
+            self._db().collection("matches").document(str(existing.id)).set(data)
             return _dict_to_match(data)
 
         match_id = self._next_id("matches")
-        now = _utc_now()
         data = {
             "id": match_id,
             "lost_report_id": lost_report_id,
@@ -228,7 +233,7 @@ class FirestoreStorage(StorageBackend):
             "score": score,
             "reason": reason,
             "status": "pending",
-            "created_at": now,
+            "created_at": _utc_now(),
         }
         self._db().collection("matches").document(str(match_id)).set(data)
         return _dict_to_match(data)
@@ -243,9 +248,7 @@ class FirestoreStorage(StorageBackend):
 
     def get_match(self, match_id: int) -> MatchRecord | None:
         snap = self._db().collection("matches").document(str(match_id)).get()
-        if not getattr(snap, "exists", False):
-            return None
-        return _dict_to_match(snap.to_dict() or {})
+        return _dict_to_match(snap.to_dict() or {}) if getattr(snap, "exists", False) else None
 
     def list_matches_for_lost_report(self, lost_report_id: int) -> list[MatchRecord]:
         docs = self._query_where("matches", ("lost_report_id", "==", lost_report_id))
@@ -262,7 +265,6 @@ class FirestoreStorage(StorageBackend):
         existing = self.get_verification_by_match(match_id)
         if existing is not None:
             return existing
-
         verif_id = self._next_id("verifications")
         now = _utc_now()
         data = {
@@ -273,6 +275,7 @@ class FirestoreStorage(StorageBackend):
             "max_attempts": max_attempts,
             "status": "pending",
             "last_answer": "",
+            "claim_token": "",
             "created_at": now,
             "updated_at": now,
         }
@@ -281,9 +284,13 @@ class FirestoreStorage(StorageBackend):
 
     def get_verification_by_match(self, match_id: int) -> VerificationSession | None:
         snap = self._db().collection("verifications").document(str(match_id)).get()
-        if not getattr(snap, "exists", False):
+        return _dict_to_verification(snap.to_dict() or {}) if getattr(snap, "exists", False) else None
+
+    def get_verification_by_claim_token(self, claim_token: str) -> VerificationSession | None:
+        if not claim_token:
             return None
-        return _dict_to_verification(snap.to_dict() or {})
+        docs = self._query_where("verifications", ("claim_token", "==", claim_token))
+        return _dict_to_verification(docs[0]) if docs else None
 
     def record_verification_attempt(
         self,
@@ -301,26 +308,45 @@ class FirestoreStorage(StorageBackend):
         if session.status in ("passed", "locked"):
             return session
 
-        new_attempts = session.attempts_used + 1
-        if passed:
-            new_status = "passed"
-            match_ref = self._db().collection("matches").document(str(match_id))
-            match_snap = match_ref.get()
-            if getattr(match_snap, "exists", False):
-                m_data = match_snap.to_dict() or {}
-                m_data["status"] = "verified"
-                match_ref.set(m_data)
-        elif new_attempts >= session.max_attempts:
-            new_status = "locked"
-        else:
-            new_status = "pending"
+        match_ref = self._db().collection("matches").document(str(match_id))
+        match_snap = match_ref.get()
+        match_data = match_snap.to_dict() or {} if getattr(match_snap, "exists", False) else {}
+        found_id = match_data.get("found_report_id")
+        found_ref = self._db().collection("found_reports").document(str(found_id)) if found_id else None
+        found_snap = found_ref.get() if found_ref else None
+        found_data = found_snap.to_dict() or {} if found_snap and getattr(found_snap, "exists", False) else {}
 
         now = _utc_now()
+        if found_data.get("claimed") or found_data.get("claim_locked"):
+            data.update({"status": "locked", "updated_at": now})
+            doc_ref.set(data)
+            return _dict_to_verification(data)
+
+        new_attempts = session.attempts_used + 1
+        claim_token = session.claim_token
+        if passed:
+            new_status = "passed"
+            claim_token = claim_token or secrets.token_urlsafe(24)
+            if match_data:
+                match_data["status"] = "verified"
+                match_ref.set(match_data)
+            if found_ref and found_data:
+                found_data.update({"claimed": True, "claimed_match_id": match_id})
+                found_ref.set(found_data)
+        else:
+            total_failed = int(found_data.get("failed_attempts", 0)) + 1 if found_data else new_attempts
+            is_locked = new_attempts >= session.max_attempts or total_failed >= session.max_attempts
+            new_status = "locked" if is_locked else "pending"
+            if found_ref and found_data:
+                found_data.update({"failed_attempts": total_failed, "claim_locked": is_locked})
+                found_ref.set(found_data)
+
         data.update(
             {
                 "attempts_used": new_attempts,
                 "status": new_status,
                 "last_answer": answer,
+                "claim_token": claim_token,
                 "updated_at": now,
             }
         )
@@ -352,87 +378,43 @@ class FirestoreStorage(StorageBackend):
 
     def get_notification_by_match(self, match_id: int) -> NotificationRecord | None:
         snap = self._db().collection("notifications").document(str(match_id)).get()
-        if not getattr(snap, "exists", False):
-            return None
-        return _dict_to_notification(snap.to_dict() or {})
+        return _dict_to_notification(snap.to_dict() or {}) if getattr(snap, "exists", False) else None
 
 
-def _dict_to_lost(d: dict) -> LostReport:
-    return LostReport(
-        id=d.get("id"),
-        title=d.get("title", ""),
-        description=d.get("description", ""),
-        item_type=d.get("item_type", ""),
-        colour=d.get("colour", ""),
-        brand=d.get("brand", ""),
-        distinctive_features=d.get("distinctive_features", ""),
-        location_text=d.get("location_text", ""),
-        latitude=d.get("latitude"),
-        longitude=d.get("longitude"),
-        lost_at=d.get("lost_at", ""),
-        reporter_name=d.get("reporter_name", ""),
-        created_at=d.get("created_at", ""),
-    )
-
-
-def _dict_to_found(d: dict) -> FoundReport:
-    return FoundReport(
-        id=d.get("id"),
-        title=d.get("title", ""),
-        description=d.get("description", ""),
-        item_type=d.get("item_type", ""),
-        colour=d.get("colour", ""),
-        brand=d.get("brand", ""),
-        distinctive_features=d.get("distinctive_features", ""),
-        location_text=d.get("location_text", ""),
-        latitude=d.get("latitude"),
-        longitude=d.get("longitude"),
-        found_at=d.get("found_at", ""),
-        image_filename=d.get("image_filename", ""),
-        image_hash=d.get("image_hash", ""),
-        vision_analysis_json=d.get("vision_analysis_json", ""),
-        private_detail=d.get("private_detail", ""),
-        collection_location=d.get("collection_location", ""),
-        collection_instructions=d.get("collection_instructions", ""),
-        finder_name=d.get("finder_name", ""),
-        created_at=d.get("created_at", ""),
-    )
-
-
-def _dict_to_match(d: dict) -> MatchRecord:
+def _dict_to_match(d: dict[str, Any]) -> MatchRecord:
     return MatchRecord(
         id=d.get("id"),
         lost_report_id=int(d.get("lost_report_id", 0)),
         found_report_id=int(d.get("found_report_id", 0)),
         score=float(d.get("score", 0.0)),
-        reason=d.get("reason", ""),
-        status=d.get("status", "pending"),
-        created_at=d.get("created_at", ""),
+        reason=str(d.get("reason", "")),
+        status=str(d.get("status", "pending")),
+        created_at=str(d.get("created_at", "")),
     )
 
 
-def _dict_to_verification(d: dict) -> VerificationSession:
+def _dict_to_verification(d: dict[str, Any]) -> VerificationSession:
     return VerificationSession(
         id=d.get("id"),
         match_id=int(d.get("match_id", 0)),
-        question=d.get("question", ""),
+        question=str(d.get("question", "")),
         attempts_used=int(d.get("attempts_used", 0)),
         max_attempts=int(d.get("max_attempts", 3)),
-        status=d.get("status", "pending"),
-        last_answer=d.get("last_answer", ""),
-        created_at=d.get("created_at", ""),
-        updated_at=d.get("updated_at", ""),
+        status=str(d.get("status", "pending")),
+        last_answer=str(d.get("last_answer", "")),
+        claim_token=str(d.get("claim_token", "")),
+        created_at=str(d.get("created_at", "")),
+        updated_at=str(d.get("updated_at", "")),
     )
 
 
-def _dict_to_notification(d: dict) -> NotificationRecord:
+def _dict_to_notification(d: dict[str, Any]) -> NotificationRecord:
     return NotificationRecord(
         id=d.get("id"),
         match_id=int(d.get("match_id", 0)),
-        recipient_name=d.get("recipient_name", ""),
-        message=d.get("message", ""),
-        collection_location=d.get("collection_location", ""),
-        collection_instructions=d.get("collection_instructions", ""),
-        created_at=d.get("created_at", ""),
+        recipient_name=str(d.get("recipient_name", "")),
+        message=str(d.get("message", "")),
+        collection_location=str(d.get("collection_location", "")),
+        collection_instructions=str(d.get("collection_instructions", "")),
+        created_at=str(d.get("created_at", "")),
     )
-

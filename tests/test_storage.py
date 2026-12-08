@@ -1,4 +1,5 @@
 import json
+
 import pytest
 
 from app.models import (
@@ -7,7 +8,6 @@ from app.models import (
     serialize_found_report_public,
     serialize_lost_report_public,
     serialize_match_public,
-    serialize_notification,
     serialize_verification_public,
 )
 from app.storage import SQLiteStorage
@@ -117,9 +117,19 @@ def test_verification_attempt_limit_and_pass_flow(storage: SQLiteStorage):
     assert s3.attempts_used == 3
     assert s3.status == "locked"
 
-    # Separate match passing on first try
+    # Separate found item passing on first try
+    found2 = storage.create_found_report(
+        FoundReport(
+            id=None,
+            title="Found keys",
+            description="Silver keys",
+            private_detail="Red tag",
+            collection_location="Gate 2",
+            collection_instructions="Bring student ID",
+        )
+    )
     lost2 = storage.create_lost_report(LostReport(id=None, title="Keys", description="Silver keys"))
-    match2 = storage.create_or_update_match(lost2.id, found.id, 90.0, "Strong match")
+    match2 = storage.create_or_update_match(lost2.id, found2.id, 90.0, "Strong match")
     storage.create_or_get_verification(match2.id, "What keychain is attached?", max_attempts=3)
     passed = storage.record_verification_attempt(match2.id, "Red tag", passed=True)
     assert passed.status == "passed"

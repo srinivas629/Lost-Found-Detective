@@ -1,8 +1,6 @@
 import json
 from types import SimpleNamespace
 
-import pytest
-
 from app.agents.verifier_agent import (
     FALLBACK_QUESTION,
     evaluate_verification_answer,
@@ -51,11 +49,12 @@ def _setup_match(tmp_path, private_detail="SBI debit card"):
 def test_question_generation_valid_and_leak_rejection_fallback(tmp_path):
     storage, match = _setup_match(tmp_path, private_detail="SBI debit card")
 
-    # 1. Attempt 1 leaks a token ("card"); attempt 2 is clean -> retry succeeds
+    # 1. Attempt 1 leaks a token ("card"); attempt 2 is clean + hint check returns false -> retry succeeds
     ok_models = _SequenceModels(
         [
             json.dumps({"question": "Which bank issued the card in the front pocket?"}),
             json.dumps({"question": "What specific item is inside the front pocket?"}),
+            json.dumps({"hints": False}),
         ]
     )
     session = start_verification(
@@ -67,7 +66,7 @@ def test_question_generation_valid_and_leak_rejection_fallback(tmp_path):
     assert session.question == "What specific item is inside the front pocket?"
     assert "sbi" not in session.question.lower()
     assert "debit" not in session.question.lower()
-    assert ok_models.calls == 2
+    assert ok_models.calls == 3
 
     # 2. Leaking question on both attempts -> falls back to generic safe question
     (tmp_path / "sub").mkdir(exist_ok=True)
@@ -94,6 +93,7 @@ def test_answer_accepted_and_rejected_with_gemini_and_no_leakage(tmp_path):
     models = _SequenceModels(
         [
             json.dumps({"question": "What animal is shown on the lock screen?"}),
+            json.dumps({"hints": False}),
             json.dumps({"match": False, "reason": "The answer does not match the recorded detail."}),
             json.dumps(
                 {
@@ -104,7 +104,8 @@ def test_answer_accepted_and_rejected_with_gemini_and_no_leakage(tmp_path):
             ),
         ]
     )
-    factory = lambda _k: _FakeClient(models)
+    def factory(_k):
+        return _FakeClient(models)
 
     session = start_verification(storage, match.id, api_key="test-key", client_factory=factory)
     assert "retriever" not in session.question.lower()

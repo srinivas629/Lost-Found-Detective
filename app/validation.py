@@ -1,11 +1,11 @@
-from dataclasses import dataclass
-from datetime import datetime
 import hashlib
-from io import BytesIO
 import math
 import os
 import secrets
-from typing import Mapping
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from io import BytesIO
 
 from PIL import Image, UnidentifiedImageError
 from werkzeug.datastructures import FileStorage
@@ -109,16 +109,21 @@ def validate_coordinates(
         return None, None
     if not lat_str or not lon_str:
         raise ValueError("Both latitude and longitude must be provided together.")
+    lat = _parse_finite_float(lat_str, -90.0, 90.0)
+    lon = _parse_finite_float(lon_str, -180.0, 180.0)
+    return lat, lon
+
+
+def _parse_finite_float(raw: str, low: float, high: float) -> float:
     try:
-        lat = float(lat_str)
-        lon = float(lon_str)
+        value = float(raw)
     except ValueError as exc:
         raise ValueError("Coordinates must be valid numbers.") from exc
-    if not (math.isfinite(lat) and math.isfinite(lon)):
+    if not math.isfinite(value):
         raise ValueError("Coordinates must be finite numbers.")
-    if not (-90.0 <= lat <= 90.0) or not (-180.0 <= lon <= 180.0):
+    if not (low <= value <= high):
         raise ValueError("Coordinates are out of valid range.")
-    return lat, lon
+    return value
 
 
 def validate_lost_report_form(form: Mapping[str, str]) -> dict:
@@ -214,18 +219,25 @@ def validate_and_save_image(
         with Image.open(BytesIO(raw_bytes)) as img:
             img.verify()
         with Image.open(BytesIO(raw_bytes)) as img_check:
-            detected_format = img_check.format
+            detected_format = img_check.format or ""
             width, height = img_check.size
             img_check.load()
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+            if detected_format not in FORMAT_TO_EXT:
+                raise ValueError("Only JPG and PNG image formats are supported.")
+            if detected_format != expected_format:
+                raise ValueError("File extension does not match the actual image content.")
+            if width <= 0 or height <= 0:
+                raise ValueError("Uploaded image has invalid dimensions.")
+            clean_mode = "RGB" if detected_format == "JPEG" and img_check.mode not in ("RGB", "L") else img_check.mode
+            converted = img_check.convert(clean_mode) if clean_mode != img_check.mode else img_check
+            sanitized = Image.new(converted.mode, converted.size)
+            data_fn = getattr(converted, "get_flattened_data", converted.getdata)
+            sanitized.putdata(list(data_fn()))
+            clean_buf = BytesIO()
+            sanitized.save(clean_buf, format=detected_format)
+            clean_bytes = clean_buf.getvalue()
+    except (UnidentifiedImageError, OSError) as exc:
         raise ValueError("Uploaded file is not a valid JPG or PNG image.") from exc
-
-    if detected_format not in FORMAT_TO_EXT:
-        raise ValueError("Only JPG and PNG image formats are supported.")
-    if detected_format != expected_format:
-        raise ValueError("File extension does not match the actual image content.")
-    if width <= 0 or height <= 0:
-        raise ValueError("Uploaded image has invalid dimensions.")
 
     safe_ext = FORMAT_TO_EXT[detected_format]
     safe_filename = f"{secrets.token_hex(16)}.{safe_ext}"
@@ -238,13 +250,13 @@ def validate_and_save_image(
         raise ValueError("Invalid upload destination.")
 
     with open(target_path, "wb") as fh:
-        fh.write(raw_bytes)
+        fh.write(clean_bytes)
 
     return SavedImage(
         filename=safe_filename,
         image_hash=image_hash,
         image_format=detected_format,
-        size_bytes=len(raw_bytes),
+        size_bytes=len(clean_bytes),
     )
 
 

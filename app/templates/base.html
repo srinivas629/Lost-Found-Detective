@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Lost &amp; Found Detective{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='13' width='8' height='8' rx='2.2' fill='%23080808'/%3E%3Crect x='13' y='13' width='8' height='8' rx='2.2' fill='%23080808'/%3E%3Crect x='13' y='3' width='8' height='8' rx='2.2' fill='%23426ae6'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&family=Lora:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/workflow.css') }}">
 </head>
@@ -30,6 +27,7 @@
         <a href="{{ url_for('index') }}" class="nav-link">Home</a>
         <a href="{{ url_for('report_lost') }}" class="nav-link">Report lost</a>
         <a href="{{ url_for('report_found') }}" class="nav-link">Report found</a>
+        <a href="{{ url_for('case_lookup') }}" class="nav-link">Check case</a>
       </nav>
     </div>
   </header>
@@ -52,10 +50,10 @@
           <li><a href="{{ url_for('index') }}" class="footer-link">Landing page</a></li>
           <li><a href="{{ url_for('report_lost') }}" class="footer-link">Report a lost item</a></li>
           <li><a href="{{ url_for('report_found') }}" class="footer-link">Report a found item</a></li>
+          <li><a href="{{ url_for('case_lookup') }}" class="footer-link">Check a case</a></li>
         </ul>
       </div>
     </div>
   </footer>
 </body>
 </html>
-

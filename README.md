@@ -2,6 +2,29 @@
 
 AI-powered Lost & Found web application built with **Python**, **Flask**, **Google Gemini (`google-genai`)**, and **SQLite** (with an optional **Firebase Firestore** adapter on the free Spark plan).
 
+## Judges' Quick Tour
+
+1. **Live URL**: `https://lost-found-detective-827r.onrender.com/` (local: `http://127.0.0.1:5000/`).
+2. **Try the Seeded Wallet Demo** (auto-seeded on empty startup):
+   - Click **Try the wallet demo** on the home page (or visit `/case?ref=LFD-LOST-0001`).
+   - Open the top match (**Found Black Leather Wallet [Illustrative Demo]**) and click **Verify ownership**.
+   - Demo answer for the seeded wallet's private detail: **`SBI debit card`**.
+   - Once verified, pickup instructions appear at `/result/<match_id>` along with a private return link (`/result/claim/<token>`), and the item is marked claimed so no second claimant can claim it.
+3. **Architecture**:
+
+```mermaid
+flowchart LR
+    U[User / Browser] --> R[Flask Orchestrator\napp/routes.py]
+    R --> V[Vision Agent\ngemini-3.5-flash-lite]
+    R --> M[Matcher Agent\nDeterministic 5-factor]
+    R --> VF[Verifier Agent\nNon-leaking Q&A + exact fallback]
+    R --> N[Notifier Agent\nGated collection notice]
+    V --> S[(StorageBackend\nSQLite / Firestore)]
+    M --> S
+    VF --> S
+    N --> S
+```
+
 ## Overview & Features
 
 Lost & Found Detective helps people report lost or found items, extract structured visual attributes from found-item photos, rank candidate matches deterministically, verify ownership using a finder-supplied private detail, and reveal pickup instructions only after verification succeeds.
@@ -44,9 +67,12 @@ Lost & Found Detective helps people report lost or found items, extract structur
    python run.py
    ```
    Open `http://127.0.0.1:5000/`. Startup logs print the active storage backend (`Active storage backend: sqlite` or `firestore`).
-5. **Run the test suite**:
+5. **Run the test suite & quality checks**:
    ```bash
-   python -m pytest -v
+   python -m pytest --cov=app --cov-fail-under=90 -v
+   ruff check app tests
+   mypy app
+   bandit -r app -ll
    ```
 
 ## Architecture & Folder Tree

@@ -1,13 +1,13 @@
-from dataclasses import dataclass
 import json
 import logging
 import os
-from typing import Callable
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
 
 from google.genai import types
 
 from app.agents._gemini import (
-    DEFAULT_GEMINI_MODEL,
     PLACEHOLDER_API_KEYS,
     create_gemini_client,
     resolve_gemini_settings,
@@ -134,6 +134,7 @@ def analyze_found_item_image(
 
     resolved_key, resolved_model = resolve_gemini_settings(api_key, model)
     if resolved_key in PLACEHOLDER_API_KEYS:
+        storage.update_found_vision_analysis(report_id, "", vision_status="manual_required")
         return VisionResult(status="manual_required", reason="missing_api_key")
 
     try:
@@ -141,13 +142,14 @@ def analyze_found_item_image(
             image_bytes = fh.read()
     except OSError:
         logger.warning("Vision analysis could not read image file for report %s.", report_id)
+        storage.update_found_vision_analysis(report_id, "", vision_status="manual_required")
         return VisionResult(status="manual_required", reason="image_unreadable")
 
     mime_type = _detect_image_mime_type(image_bytes, image_path)
     factory = client_factory or create_gemini_client
 
     try:
-        client = factory(resolved_key)
+        client: Any = factory(resolved_key)
         image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
         config = types.GenerateContentConfig(response_mime_type="application/json")
         response = client.models.generate_content(
@@ -158,12 +160,14 @@ def analyze_found_item_image(
         raw_text = getattr(response, "text", "") or ""
     except Exception:
         logger.warning("Vision API request failed for report %s.", report_id)
+        storage.update_found_vision_analysis(report_id, "", vision_status="manual_required")
         return VisionResult(status="manual_required", reason="api_error")
 
     try:
         validated = parse_and_validate_vision_json(raw_text)
     except ValueError:
         logger.warning("Vision API returned invalid structured output for report %s.", report_id)
+        storage.update_found_vision_analysis(report_id, "", vision_status="manual_required")
         return VisionResult(status="manual_required", reason="invalid_response")
 
     storage.update_found_vision_analysis(
@@ -173,6 +177,7 @@ def analyze_found_item_image(
         colour=validated["colour"],
         brand=validated["brand"],
         distinctive_features=validated["distinctive_features"],
+        vision_status="ok",
     )
 
     return VisionResult(

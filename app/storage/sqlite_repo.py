@@ -1,7 +1,8 @@
-from contextlib import contextmanager
-from datetime import datetime, timezone
+import secrets
 import sqlite3
-from typing import Iterator
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from datetime import UTC, datetime
 
 from app.models import (
     FoundReport,
@@ -9,6 +10,14 @@ from app.models import (
     MatchRecord,
     NotificationRecord,
     VerificationSession,
+)
+from app.storage._mappers import (
+    merge_vision_field,
+    row_to_found,
+    row_to_lost,
+    row_to_match,
+    row_to_notification,
+    row_to_verification,
 )
 from app.storage.base import StorageBackend
 
@@ -44,10 +53,19 @@ CREATE TABLE IF NOT EXISTS found_reports (
     image_filename TEXT NOT NULL DEFAULT '',
     image_hash TEXT NOT NULL DEFAULT '',
     vision_analysis_json TEXT NOT NULL DEFAULT '',
+    vision_status TEXT NOT NULL DEFAULT 'pending',
+    ai_item_type TEXT NOT NULL DEFAULT '',
+    ai_colour TEXT NOT NULL DEFAULT '',
+    ai_brand TEXT NOT NULL DEFAULT '',
+    ai_distinctive_features TEXT NOT NULL DEFAULT '',
     private_detail TEXT NOT NULL DEFAULT '',
     collection_location TEXT NOT NULL DEFAULT '',
     collection_instructions TEXT NOT NULL DEFAULT '',
     finder_name TEXT NOT NULL DEFAULT '',
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    claim_locked INTEGER NOT NULL DEFAULT 0,
+    claimed INTEGER NOT NULL DEFAULT 0,
+    claimed_match_id INTEGER,
     created_at TEXT NOT NULL
 );
 
@@ -77,10 +95,13 @@ CREATE TABLE IF NOT EXISTS verifications (
     max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts >= 1),
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'passed', 'locked')),
     last_answer TEXT NOT NULL DEFAULT '',
+    claim_token TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
 );
+
+CREATE INDEX IF NOT EXISTS idx_verifications_match ON verifications(match_id);
 
 CREATE TABLE IF NOT EXISTS notifications (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -94,9 +115,22 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 """
 
+_MIGRATIONS: list[tuple[str, str, str]] = [
+    ("found_reports", "vision_status", "TEXT NOT NULL DEFAULT 'pending'"),
+    ("found_reports", "ai_item_type", "TEXT NOT NULL DEFAULT ''"),
+    ("found_reports", "ai_colour", "TEXT NOT NULL DEFAULT ''"),
+    ("found_reports", "ai_brand", "TEXT NOT NULL DEFAULT ''"),
+    ("found_reports", "ai_distinctive_features", "TEXT NOT NULL DEFAULT ''"),
+    ("found_reports", "failed_attempts", "INTEGER NOT NULL DEFAULT 0"),
+    ("found_reports", "claim_locked", "INTEGER NOT NULL DEFAULT 0"),
+    ("found_reports", "claimed", "INTEGER NOT NULL DEFAULT 0"),
+    ("found_reports", "claimed_match_id", "INTEGER"),
+    ("verifications", "claim_token", "TEXT NOT NULL DEFAULT ''"),
+]
+
 
 def _utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 class SQLiteStorage(StorageBackend):
@@ -126,6 +160,13 @@ class SQLiteStorage(StorageBackend):
     def init_db(self) -> None:
         with self._transaction() as conn:
             conn.executescript(SCHEMA_SQL)
+            for table, column, ddl in _MIGRATIONS:
+                cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+                if column not in cols:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_verifications_token ON verifications(claim_token);"
+            )
 
     def create_lost_report(self, report: LostReport) -> LostReport:
         now = report.created_at or _utc_now()
@@ -157,14 +198,14 @@ class SQLiteStorage(StorageBackend):
         return report
 
     def get_lost_report(self, report_id: int) -> LostReport | None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             row = conn.execute("SELECT * FROM lost_reports WHERE id = ?", (report_id,)).fetchone()
-        return _row_to_lost(row) if row else None
+        return row_to_lost(row) if row else None
 
     def list_lost_reports(self) -> list[LostReport]:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             rows = conn.execute("SELECT * FROM lost_reports ORDER BY id DESC").fetchall()
-        return [_row_to_lost(r) for r in rows]
+        return [row_to_lost(r) for r in rows]
 
     def create_found_report(self, report: FoundReport) -> FoundReport:
         now = report.created_at or _utc_now()
@@ -174,9 +215,11 @@ class SQLiteStorage(StorageBackend):
                 INSERT INTO found_reports (
                     title, description, item_type, colour, brand, distinctive_features,
                     location_text, latitude, longitude, found_at, image_filename, image_hash,
-                    vision_analysis_json, private_detail, collection_location,
-                    collection_instructions, finder_name, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    vision_analysis_json, vision_status, ai_item_type, ai_colour, ai_brand,
+                    ai_distinctive_features, private_detail, collection_location,
+                    collection_instructions, finder_name, failed_attempts, claim_locked,
+                    claimed, claimed_match_id, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     report.title,
@@ -192,10 +235,19 @@ class SQLiteStorage(StorageBackend):
                     report.image_filename,
                     report.image_hash,
                     report.vision_analysis_json,
+                    report.vision_status,
+                    report.ai_item_type,
+                    report.ai_colour,
+                    report.ai_brand,
+                    report.ai_distinctive_features,
                     report.private_detail,
                     report.collection_location,
                     report.collection_instructions,
                     report.finder_name,
+                    report.failed_attempts,
+                    int(report.claim_locked),
+                    int(report.claimed),
+                    report.claimed_match_id,
                     now,
                 ),
             )
@@ -204,34 +256,34 @@ class SQLiteStorage(StorageBackend):
         return report
 
     def get_found_report(self, report_id: int) -> FoundReport | None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             row = conn.execute("SELECT * FROM found_reports WHERE id = ?", (report_id,)).fetchone()
-        return _row_to_found(row) if row else None
+        return row_to_found(row) if row else None
 
     def list_found_reports(self) -> list[FoundReport]:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             rows = conn.execute("SELECT * FROM found_reports ORDER BY id DESC").fetchall()
-        return [_row_to_found(r) for r in rows]
+        return [row_to_found(r) for r in rows]
 
     def get_found_report_by_image_hash(self, image_hash: str) -> FoundReport | None:
         if not image_hash:
             return None
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             row = conn.execute(
                 "SELECT * FROM found_reports WHERE image_hash = ? ORDER BY id DESC LIMIT 1",
                 (image_hash,),
             ).fetchone()
-        return _row_to_found(row) if row else None
+        return row_to_found(row) if row else None
 
     def get_cached_vision_by_hash(self, image_hash: str) -> FoundReport | None:
         if not image_hash:
             return None
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             row = conn.execute(
                 "SELECT * FROM found_reports WHERE image_hash = ? AND vision_analysis_json != '' ORDER BY id DESC LIMIT 1",
                 (image_hash,),
             ).fetchone()
-        return _row_to_found(row) if row else None
+        return row_to_found(row) if row else None
 
     def update_found_vision_analysis(
         self,
@@ -242,28 +294,43 @@ class SQLiteStorage(StorageBackend):
         colour: str = "",
         brand: str = "",
         distinctive_features: str = "",
+        vision_status: str = "ok",
     ) -> FoundReport | None:
         with self._transaction() as conn:
+            row = conn.execute("SELECT * FROM found_reports WHERE id = ?", (report_id,)).fetchone()
+            if not row:
+                return None
+            current = row_to_found(row)
+            merged_type = merge_vision_field(current.item_type, item_type)
+            merged_colour = merge_vision_field(current.colour, colour)
+            merged_brand = merge_vision_field(current.brand, brand)
+            merged_features = merge_vision_field(current.distinctive_features, distinctive_features)
             conn.execute(
                 """
                 UPDATE found_reports
                 SET vision_analysis_json = ?,
-                    item_type = CASE WHEN ? != '' THEN ? ELSE item_type END,
-                    colour = CASE WHEN ? != '' THEN ? ELSE colour END,
-                    brand = CASE WHEN ? != '' THEN ? ELSE brand END,
-                    distinctive_features = CASE WHEN ? != '' THEN ? ELSE distinctive_features END
+                    vision_status = ?,
+                    ai_item_type = ?,
+                    ai_colour = ?,
+                    ai_brand = ?,
+                    ai_distinctive_features = ?,
+                    item_type = ?,
+                    colour = ?,
+                    brand = ?,
+                    distinctive_features = ?
                 WHERE id = ?
                 """,
                 (
                     analysis_json,
-                    item_type,
+                    vision_status,
                     item_type,
                     colour,
-                    colour,
-                    brand,
                     brand,
                     distinctive_features,
-                    distinctive_features,
+                    merged_type,
+                    merged_colour,
+                    merged_brand,
+                    merged_features,
                     report_id,
                 ),
             )
@@ -276,23 +343,7 @@ class SQLiteStorage(StorageBackend):
         score: float,
         reason: str,
     ) -> MatchRecord:
-        now = _utc_now()
-        with self._transaction() as conn:
-            conn.execute(
-                """
-                INSERT INTO matches (lost_report_id, found_report_id, score, reason, status, created_at)
-                VALUES (?, ?, ?, ?, 'pending', ?)
-                ON CONFLICT(lost_report_id, found_report_id) DO UPDATE SET
-                    score = excluded.score,
-                    reason = excluded.reason
-                """,
-                (lost_report_id, found_report_id, score, reason, now),
-            )
-            row = conn.execute(
-                "SELECT * FROM matches WHERE lost_report_id = ? AND found_report_id = ?",
-                (lost_report_id, found_report_id),
-            ).fetchone()
-        return _row_to_match(row)
+        return self.upsert_matches_batch([(lost_report_id, found_report_id, score, reason)])[0]
 
     def upsert_matches_batch(
         self,
@@ -318,21 +369,21 @@ class SQLiteStorage(StorageBackend):
                     "SELECT * FROM matches WHERE lost_report_id = ? AND found_report_id = ?",
                     (lost_report_id, found_report_id),
                 ).fetchone()
-                results.append(_row_to_match(row))
+                results.append(row_to_match(row))
         return results
 
     def get_match(self, match_id: int) -> MatchRecord | None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             row = conn.execute("SELECT * FROM matches WHERE id = ?", (match_id,)).fetchone()
-        return _row_to_match(row) if row else None
+        return row_to_match(row) if row else None
 
     def list_matches_for_lost_report(self, lost_report_id: int) -> list[MatchRecord]:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             rows = conn.execute(
                 "SELECT * FROM matches WHERE lost_report_id = ? ORDER BY score DESC, id ASC",
                 (lost_report_id,),
             ).fetchall()
-        return [_row_to_match(r) for r in rows]
+        return [row_to_match(r) for r in rows]
 
     def create_or_get_verification(
         self,
@@ -346,26 +397,35 @@ class SQLiteStorage(StorageBackend):
                 "SELECT * FROM verifications WHERE match_id = ?", (match_id,)
             ).fetchone()
             if existing:
-                return _row_to_verification(existing)
+                return row_to_verification(existing)
             conn.execute(
                 """
                 INSERT INTO verifications (
-                    match_id, question, attempts_used, max_attempts, status, last_answer, created_at, updated_at
-                ) VALUES (?, ?, 0, ?, 'pending', '', ?, ?)
+                    match_id, question, attempts_used, max_attempts, status, last_answer, claim_token, created_at, updated_at
+                ) VALUES (?, ?, 0, ?, 'pending', '', '', ?, ?)
                 """,
                 (match_id, question, max_attempts, now, now),
             )
             row = conn.execute(
                 "SELECT * FROM verifications WHERE match_id = ?", (match_id,)
             ).fetchone()
-        return _row_to_verification(row)
+        return row_to_verification(row)
 
     def get_verification_by_match(self, match_id: int) -> VerificationSession | None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             row = conn.execute(
                 "SELECT * FROM verifications WHERE match_id = ?", (match_id,)
             ).fetchone()
-        return _row_to_verification(row) if row else None
+        return row_to_verification(row) if row else None
+
+    def get_verification_by_claim_token(self, claim_token: str) -> VerificationSession | None:
+        if not claim_token:
+            return None
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT * FROM verifications WHERE claim_token = ?", (claim_token,)
+            ).fetchone()
+        return row_to_verification(row) if row else None
 
     def record_verification_attempt(
         self,
@@ -381,33 +441,62 @@ class SQLiteStorage(StorageBackend):
             if not row:
                 raise ValueError(f"Verification session not found for match {match_id}")
 
-            session = _row_to_verification(row)
+            session = row_to_verification(row)
             if session.status in ("passed", "locked"):
                 return session
 
+            match_row = conn.execute("SELECT * FROM matches WHERE id = ?", (match_id,)).fetchone()
+            found_row = (
+                conn.execute(
+                    "SELECT * FROM found_reports WHERE id = ?",
+                    (match_row["found_report_id"],),
+                ).fetchone()
+                if match_row
+                else None
+            )
+            if found_row and (found_row["claimed"] or found_row["claim_locked"]):
+                conn.execute(
+                    "UPDATE verifications SET status = 'locked', updated_at = ? WHERE match_id = ?",
+                    (now, match_id),
+                )
+                locked = conn.execute(
+                    "SELECT * FROM verifications WHERE match_id = ?", (match_id,)
+                ).fetchone()
+                return row_to_verification(locked)
+
             new_attempts = session.attempts_used + 1
+            claim_token = session.claim_token
             if passed:
                 new_status = "passed"
-                conn.execute(
-                    "UPDATE matches SET status = 'verified' WHERE id = ?", (match_id,)
-                )
-            elif new_attempts >= session.max_attempts:
-                new_status = "locked"
+                claim_token = claim_token or secrets.token_urlsafe(24)
+                conn.execute("UPDATE matches SET status = 'verified' WHERE id = ?", (match_id,))
+                if found_row:
+                    conn.execute(
+                        "UPDATE found_reports SET claimed = 1, claimed_match_id = ? WHERE id = ?",
+                        (match_id, found_row["id"]),
+                    )
             else:
-                new_status = "pending"
+                total_failed = (int(found_row["failed_attempts"]) + 1) if found_row else new_attempts
+                is_locked = new_attempts >= session.max_attempts or total_failed >= session.max_attempts
+                new_status = "locked" if is_locked else "pending"
+                if found_row:
+                    conn.execute(
+                        "UPDATE found_reports SET failed_attempts = ?, claim_locked = ? WHERE id = ?",
+                        (total_failed, int(is_locked), found_row["id"]),
+                    )
 
             conn.execute(
                 """
                 UPDATE verifications
-                SET attempts_used = ?, status = ?, last_answer = ?, updated_at = ?
+                SET attempts_used = ?, status = ?, last_answer = ?, claim_token = ?, updated_at = ?
                 WHERE match_id = ?
                 """,
-                (new_attempts, new_status, answer, now, match_id),
+                (new_attempts, new_status, answer, claim_token, now, match_id),
             )
             updated = conn.execute(
                 "SELECT * FROM verifications WHERE match_id = ?", (match_id,)
             ).fetchone()
-        return _row_to_verification(updated)
+        return row_to_verification(updated)
 
     def create_notification(
         self,
@@ -435,92 +524,11 @@ class SQLiteStorage(StorageBackend):
             row = conn.execute(
                 "SELECT * FROM notifications WHERE match_id = ?", (match_id,)
             ).fetchone()
-        return _row_to_notification(row)
+        return row_to_notification(row)
 
     def get_notification_by_match(self, match_id: int) -> NotificationRecord | None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             row = conn.execute(
                 "SELECT * FROM notifications WHERE match_id = ?", (match_id,)
             ).fetchone()
-        return _row_to_notification(row) if row else None
-
-
-def _row_to_lost(row: sqlite3.Row) -> LostReport:
-    return LostReport(
-        id=row["id"],
-        title=row["title"],
-        description=row["description"],
-        item_type=row["item_type"],
-        colour=row["colour"],
-        brand=row["brand"],
-        distinctive_features=row["distinctive_features"],
-        location_text=row["location_text"],
-        latitude=row["latitude"],
-        longitude=row["longitude"],
-        lost_at=row["lost_at"],
-        reporter_name=row["reporter_name"],
-        created_at=row["created_at"],
-    )
-
-
-def _row_to_found(row: sqlite3.Row) -> FoundReport:
-    return FoundReport(
-        id=row["id"],
-        title=row["title"],
-        description=row["description"],
-        item_type=row["item_type"],
-        colour=row["colour"],
-        brand=row["brand"],
-        distinctive_features=row["distinctive_features"],
-        location_text=row["location_text"],
-        latitude=row["latitude"],
-        longitude=row["longitude"],
-        found_at=row["found_at"],
-        image_filename=row["image_filename"],
-        image_hash=row["image_hash"],
-        vision_analysis_json=row["vision_analysis_json"],
-        private_detail=row["private_detail"],
-        collection_location=row["collection_location"],
-        collection_instructions=row["collection_instructions"],
-        finder_name=row["finder_name"],
-        created_at=row["created_at"],
-    )
-
-
-def _row_to_match(row: sqlite3.Row) -> MatchRecord:
-    return MatchRecord(
-        id=row["id"],
-        lost_report_id=row["lost_report_id"],
-        found_report_id=row["found_report_id"],
-        score=row["score"],
-        reason=row["reason"],
-        status=row["status"],
-        created_at=row["created_at"],
-    )
-
-
-def _row_to_verification(row: sqlite3.Row) -> VerificationSession:
-    return VerificationSession(
-        id=row["id"],
-        match_id=row["match_id"],
-        question=row["question"],
-        attempts_used=row["attempts_used"],
-        max_attempts=row["max_attempts"],
-        status=row["status"],
-        last_answer=row["last_answer"],
-        created_at=row["created_at"],
-        updated_at=row["updated_at"],
-    )
-
-
-def _row_to_notification(row: sqlite3.Row) -> NotificationRecord:
-    return NotificationRecord(
-        id=row["id"],
-        match_id=row["match_id"],
-        recipient_name=row["recipient_name"],
-        message=row["message"],
-        collection_location=row["collection_location"],
-        collection_instructions=row["collection_instructions"],
-        created_at=row["created_at"],
-    )
-
+        return row_to_notification(row) if row else None

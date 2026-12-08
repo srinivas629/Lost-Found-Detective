@@ -1,10 +1,9 @@
-from io import BytesIO
 import json
 import re
+from io import BytesIO
 from types import SimpleNamespace
 
 from PIL import Image
-import pytest
 
 from app import create_app
 
@@ -79,7 +78,7 @@ def test_lost_report_invalid_submission_and_no_matches_state(tmp_path):
         follow_redirects=True,
     )
     assert ok_resp.status_code == 200
-    assert "No found-item reports are available to match yet" in ok_resp.get_data(as_text=True)
+    assert "found-item reports are available to match yet" in ok_resp.get_data(as_text=True)
 
 
 def test_found_report_gemini_unavailable_fallback_and_private_detail_hidden(tmp_path):
@@ -133,8 +132,9 @@ def test_full_route_workflow_with_notification_gating_and_verification(tmp_path)
                     "distinctive_features": "White stitching",
                 }
             ),
-            # 2. Verifier question generation
+            # 2. Verifier question generation + hint check
             json.dumps({"question": "What specific item is inside the front pocket?"}),
+            json.dumps({"hints": False}),
             # 3. Verifier wrong answer
             json.dumps({"match": False, "reason": "The answer did not match."}),
             # 4. Verifier right answer

@@ -3,13 +3,17 @@
 
 {% block content %}
 <section class="workflow-card" aria-labelledby="found-done-heading">
-  <span class="step-pill step-pill--analyze">Recorded</span>
+  <span class="step-pill step-pill--analyze">Reference {{ found.ref_code }}</span>
   <h1 id="found-done-heading" class="workflow-title">Found item recorded</h1>
-  <p class="workflow-lead">Your found-item report is saved. Private verification details and collection instructions remain hidden from public listings.</p>
+  <p class="workflow-lead">Save your reference code <strong>{{ found.ref_code }}</strong> to check status later. Private details and pickup instructions remain hidden from public listings.</p>
 
   {% if vision.status == 'ok' %}
     <div class="alert alert--success" role="status" aria-live="polite">
-      Vision Agent extracted attributes{% if vision.cached %} (reused cached analysis){% endif %}.
+      Vision Agent extracted attributes{% if vision.cached %} (reused cached analysis){% endif %} while preserving your entered fields.
+    </div>
+  {% elif vision.status == 'pending' %}
+    <div class="alert alert--info" role="status" aria-live="polite">
+      AI photo analysis is running in the background. Refresh this case using <strong>{{ found.ref_code }}</strong> to see extracted attributes.
     </div>
   {% else %}
     <div class="alert alert--warning" role="status" aria-live="polite">
@@ -27,6 +31,12 @@
       {% if found.distinctive_features %}<span class="attr-chip"><strong>Features:</strong> {{ found.distinctive_features }}</span>{% endif %}
       {% if found.location_text %}<span class="attr-chip"><strong>Location:</strong> {{ found.location_text }}</span>{% endif %}
     </div>
+    {% if found.ai_item_type or found.ai_colour or found.ai_brand %}
+      <p class="match-meta">
+        <strong>AI saw:</strong>
+        {{ found.ai_item_type or '—' }} · {{ found.ai_colour or '—' }} · {{ found.ai_brand or '—' }}
+      </p>
+    {% endif %}
   </div>
 
   <div class="form-actions">
@@ -36,4 +46,3 @@
   </div>
 </section>
 {% endblock %}
-

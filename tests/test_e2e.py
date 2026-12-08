@@ -1,6 +1,6 @@
-from io import BytesIO
 import json
 import re
+from io import BytesIO
 from types import SimpleNamespace
 
 from PIL import Image
@@ -33,8 +33,9 @@ class _MockGeminiModels:
                     "distinctive_features": "Faded corner stitching",
                 }
             ),
-            # 2. Verifier question generation
+            # 2. Verifier question generation + hint check
             json.dumps({"question": "What specific item is inside the front pocket?"}),
+            json.dumps({"hints": False}),
             # 3. Verifier wrong answer
             json.dumps({"match": False, "reason": "Answer does not match the recorded detail."}),
             # 4. Verifier correct answer

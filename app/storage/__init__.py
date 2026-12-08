@@ -1,6 +1,6 @@
 import logging
 import os
-from typing import Mapping
+from collections.abc import Mapping
 
 from app.storage.base import StorageBackend
 from app.storage.firestore_repo import FirestoreStorage

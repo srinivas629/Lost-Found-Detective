@@ -1,4 +1,7 @@
 import os
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
 
 from google import genai
 from google.genai import types
@@ -6,6 +9,22 @@ from google.genai import types
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_GEMINI_TIMEOUT_MS = 15_000
 PLACEHOLDER_API_KEYS = frozenset({"", "your-gemini-api-key-here"})
+
+
+@dataclass(frozen=True, slots=True)
+class GeminiConfig:
+    api_key: str
+    model: str
+    client_factory: Callable[[str], Any] | None = None
+
+
+def get_gemini_config(config: Mapping[str, Any]) -> GeminiConfig:
+    """Build centralized GeminiConfig from Flask app config."""
+    return GeminiConfig(
+        api_key=str(config.get("GEMINI_API_KEY", "")).strip(),
+        model=str(config.get("GEMINI_MODEL", "")).strip() or DEFAULT_GEMINI_MODEL,
+        client_factory=config.get("GEMINI_CLIENT_FACTORY"),
+    )
 
 
 def resolve_gemini_settings(api_key: str | None, model: str | None) -> tuple[str, str]:
@@ -34,4 +53,3 @@ def strip_code_fences(raw_text: str) -> str:
             lines = lines[:-1]
         text = "\n".join(lines).strip()
     return text
-

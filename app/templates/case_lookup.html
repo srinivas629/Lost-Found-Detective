@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Check a Case — Lost &amp; Found Detective{% endblock %}
+
+{% block content %}
+<section class="workflow-card" aria-labelledby="case-lookup-heading">
+  <span class="step-pill step-pill--analyze">Case Lookup</span>
+  <h1 id="case-lookup-heading" class="workflow-title">Check a lost or found case</h1>
+  <p class="workflow-lead">Enter your reference code (for example, <code>LFD-LOST-0001</code> or <code>LFD-FOUND-0001</code>) to check matches or status.</p>
+
+  {% if error_msg %}
+    <div id="ref-err" class="alert alert--error" role="alert" aria-live="polite">{{ error_msg }}</div>
+  {% endif %}
+
+  <form method="get" action="{{ url_for('case_lookup') }}" novalidate>
+    <div class="form-grid">
+      <div class="form-field form-field--full">
+        <label class="form-label" for="ref">Reference code *</label>
+        <input class="form-input" id="ref" name="ref" type="text" maxlength="32" required aria-required="true"
+               value="{{ ref_value }}" placeholder="LFD-LOST-0001"
+               {% if error_msg %}aria-invalid="true" aria-describedby="ref-err"{% endif %}>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="pill-btn hero-cta hero-cta--primary">Look up case</button>
+      <a href="{{ url_for('index') }}" class="pill-btn hero-cta hero-cta--secondary">Back to home</a>
+    </div>
+  </form>
+</section>
+{% endblock %}
+

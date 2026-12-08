@@ -16,6 +16,12 @@
     <p class="notice-row"><strong>Recipient:</strong> {{ notification.recipient_name }}</p>
     <p class="notice-row"><strong>Collection location:</strong> {{ notification.collection_location }}</p>
     <p class="notice-row"><strong>Instructions:</strong> {{ notification.collection_instructions }}</p>
+    {% if claim_token %}
+      <p class="notice-row">
+        <strong>Private claim link:</strong>
+        <a href="{{ url_for('view_result_by_token', claim_token=claim_token) }}">Save this link to revisit pickup details</a>
+      </p>
+    {% endif %}
   </div>
 
   <div class="form-actions">
@@ -24,4 +30,3 @@
   </div>
 </section>
 {% endblock %}
-
