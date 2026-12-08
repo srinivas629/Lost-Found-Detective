@@ -46,6 +46,7 @@ def register_routes(app: Flask) -> None:
         return render_template("index.html")
 
     @app.get("/health")
+    @app.get("/healthz")
     def health():
         return jsonify({"status": "ok"}), 200
 

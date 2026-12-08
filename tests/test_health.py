@@ -5,8 +5,8 @@ def test_health_route():
     app = create_app({"TESTING": True})
     client = app.test_client()
 
-    response = client.get("/health")
-
-    assert response.status_code == 200
-    assert response.get_json() == {"status": "ok"}
+    for path in ("/health", "/healthz"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.get_json() == {"status": "ok"}
 

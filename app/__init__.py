@@ -15,7 +15,11 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     app = Flask(__name__)
     app.config.from_mapping(
-        SECRET_KEY=os.environ.get("FLASK_SECRET_KEY", "dev-insecure-key"),
+        SECRET_KEY=(
+            os.environ.get("FLASK_SECRET_KEY")
+            or os.environ.get("SECRET_KEY")
+            or "dev-insecure-key"
+        ),
         STORAGE_BACKEND=os.environ.get("STORAGE_BACKEND", "sqlite"),
         STORAGE_ALLOW_SQLITE_FALLBACK=os.environ.get("STORAGE_ALLOW_SQLITE_FALLBACK", "true"),
         DATABASE_PATH=os.environ.get("DATABASE_PATH", "lost_and_found.db"),
